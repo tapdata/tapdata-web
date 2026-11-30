@@ -20,7 +20,9 @@ import {
   buildThrottleLimitSeries,
   formatMbPerSec,
   normalizeThrottleTaskKind,
+  resolveThrottleMonitorSizeSeries,
   THROTTLE_METER_VERSION,
+  type ThrottleMonitorRateMode,
 } from '@tap/business/src/components/task-throttle/utils'
 import { EXTERNAL_STORAGE_TYPE_MAP } from '@tap/business/src/shared/const'
 import { IconButton } from '@tap/component/src/icon-button'
@@ -108,25 +110,24 @@ const throttleSampleIntervalSeconds = computed<number | null>(() => {
   return typeof sec === 'number' && Number.isFinite(sec) && sec > 0 ? sec : null
 })
 
-const hasThrottleRateQualityGap = computed(() => {
+const resolvedSizeSeries = computed(() => {
   const data = props.quota?.samples?.lineChartData?.[0]
-  if (!data) return false
-  const hasEstimated =
-    Array.isArray(data.estimatedInputBytesRate) ||
-    Array.isArray(data.estimatedOutputBytesRate)
-  if (!hasEstimated) return true
-  const qualityCodes: any[] = data.throttleSampleQualityCode || []
-  if (
-    qualityCodes.some((c) => c !== null && c !== undefined && Number(c) !== 1)
-  ) {
-    return true
+  const interval = (props.quota as any)?.interval
+  return resolveThrottleMonitorSizeSeries(data, interval)
+})
+
+const throttleRateMode = computed<ThrottleMonitorRateMode>(
+  () => resolvedSizeSeries.value.mode,
+)
+
+const throttleRateNoticeKey = computed(() => {
+  if (throttleRateMode.value === 'estimated_partial') {
+    return 'packages_dag_task_throttle_rate_quality_partial'
   }
-  const inArr: any[] = data.estimatedInputBytesRate || []
-  const outArr: any[] = data.estimatedOutputBytesRate || []
-  return (
-    inArr.some((v) => v === null || v === undefined) ||
-    outArr.some((v) => v === null || v === undefined)
-  )
+  if (throttleRateMode.value === 'legacy') {
+    return 'packages_dag_task_throttle_rate_legacy_notice'
+  }
+  return ''
 })
 
 const normalizedThrottleKind = computed(() =>
@@ -363,26 +364,16 @@ const qpsMap = computed(() => {
     arr?.map((v) =>
       v === null || v === undefined ? null : Math.abs(Number(v)),
     )
-  const hasEstimatedSeries =
-    Array.isArray(data.estimatedInputBytesRate) ||
-    Array.isArray(data.estimatedOutputBytesRate)
+  const sizeSeries = resolvedSizeSeries.value
   const { time = [] } = props.quota as any
   const inputQps = absOrNull(data.inputQps)
   const outputQps = absOrNull(data.outputQps)
-  const inputSizeQps = hasEstimatedSeries
-    ? absOrNull(data.estimatedInputBytesRate)
-    : absOrNull(data.inputSizeQps)
-  const outputSizeQps = hasEstimatedSeries
-    ? absOrNull(data.estimatedOutputBytesRate)
-    : absOrNull(data.outputSizeQps)
+  const inputSizeQps = sizeSeries.avgInput
+  const outputSizeQps = sizeSeries.avgOutput
   const inputQps95th = data.inputQps95th
   const inputQps99th = data.inputQps99th
   const outputQps95th = data.outputQps95th
   const outputQps99th = data.outputQps99th
-  const inputSizeQps95th = data.inputSizeQps95th
-  const inputSizeQps99th = data.inputSizeQps99th
-  const outputSizeQps95th = data.outputSizeQps95th
-  const outputSizeQps99th = data.outputSizeQps99th
 
   // 计算距离增量时间点，最近的时间点
   const milestone = dataflow.value?.attrs?.milestone || {}
@@ -432,12 +423,6 @@ const qpsMap = computed(() => {
     outputQps99th,
   ]
   const sizeValues = [inputSizeQps, outputSizeQps]
-  const sizeP95Values = [
-    inputSizeQps95th,
-    outputSizeQps95th,
-    inputSizeQps99th,
-    outputSizeQps99th,
-  ]
   const p95Names = [
     t('public_time_avg_input_95th'),
     t('public_time_avg_output_95th'),
@@ -451,28 +436,32 @@ const qpsMap = computed(() => {
       countNames.push(p95Names[i])
     }
   })
-  sizeP95Values.forEach((values, i) => {
-    if (values?.some((v) => v !== null)) {
-      sizeValues.push(values)
-      sizeNames.push(p95Names[i])
-    }
-  })
+  if (sizeSeries.mode === 'legacy') {
+    const sizeP95Values = [
+      sizeSeries.p95Input,
+      sizeSeries.p95Output,
+      sizeSeries.p99Input,
+      sizeSeries.p99Output,
+    ]
+    sizeP95Values.forEach((values, i) => {
+      if (values?.some((v) => v !== null && v !== undefined)) {
+        sizeValues.push(values)
+        sizeNames.push(p95Names[i])
+      }
+    })
+  }
 
   if (interval > 5000) {
-    countValues.push(
-      data.maxInputQps?.map(Math.abs),
-      data.maxOutputQps?.map(Math.abs),
-    )
-    sizeValues.push(
-      data.maxInputSizeQps?.map(Math.abs),
-      data.maxOutputSizeQps?.map(Math.abs),
-    )
+    countValues.push(absOrNull(data.maxInputQps), absOrNull(data.maxOutputQps))
     const names = [
       t('public_time_max_input', { unit }),
       t('public_time_max_output', { unit }),
     ]
     countNames.push(...names)
-    sizeNames.push(...names)
+    if (sizeSeries.hasMax) {
+      sizeValues.push(sizeSeries.maxInput, sizeSeries.maxOutput)
+      sizeNames.push(...names)
+    }
   }
 
   const opt = {
@@ -526,7 +515,10 @@ const qpsMap = computed(() => {
     countNames.push(t('packages_dag_task_throttle_applied_limit_series'))
   }
 
-  const sizeSerieOptions = [...opt.serieOptions]
+  const sizeSerieOptions = sizeValues.map((_, idx) => ({
+    ...(opt.serieOptions[idx] || {}),
+    connectNulls: false,
+  }))
   if (sizeLimitSeries.some((v) => v !== null)) {
     sizeSerieOptions[sizeValues.length] = {
       areaStyle: undefined,
@@ -1449,10 +1441,10 @@ onMounted(() => {
             class="line-chart"
           />
           <div
-            v-if="qpsChartsType === 'size' && hasThrottleRateQualityGap"
+            v-if="qpsChartsType === 'size' && throttleRateNoticeKey"
             class="fs-8 font-color-sslight mt-1"
           >
-            {{ $t('packages_dag_task_throttle_rate_quality_partial') }}
+            {{ $t(throttleRateNoticeKey) }}
           </div>
         </div>
         <div class="line-chart__box mb-2">
@@ -1688,6 +1680,12 @@ onMounted(() => {
         }"
         style="height: 200px"
       />
+      <div
+        v-if="qpsChartsType === 'size' && throttleRateNoticeKey"
+        class="fs-8 font-color-sslight mt-1"
+      >
+        {{ $t(throttleRateNoticeKey) }}
+      </div>
 
       <div class="mt-4 font-color-dark fw-bold mb-2 lh-8">
         {{ $t('public_event_incremental_delay') }}

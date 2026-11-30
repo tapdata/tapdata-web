@@ -1,5 +1,12 @@
 import { requestClient } from '../request'
+import { extractTaskThrottleConflict as extractRawTaskThrottleConflict } from './task-throttle-conflict'
 import type { RequestClientConfig } from '@tap/request'
+
+export function extractTaskThrottleConflict(
+  error: any,
+): TaskThrottleConflictDetail | null {
+  return extractRawTaskThrottleConflict(error)
+}
 
 const BASE_URL = '/api/task-throttle'
 
@@ -349,20 +356,4 @@ export function getLogCollectorThrottleOverview(
       ...config,
     } as any,
   )
-}
-
-export function extractTaskThrottleConflict(
-  error: any,
-): TaskThrottleConflictDetail | null {
-  const status = error?.response?.status ?? error?.status
-  const data = error?.response?.data ?? error?.data
-  if (status === 409 && data?.code === 'VERSION_CONFLICT') {
-    const detail = data?.data || {}
-    return {
-      errorCode: detail.errorCode || data.code,
-      latestVersion: Number(detail.latestVersion ?? 0),
-      latestView: detail.latestView ?? null,
-    }
-  }
-  return null
 }

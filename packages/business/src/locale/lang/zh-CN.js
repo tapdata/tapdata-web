@@ -1959,7 +1959,10 @@ export default {
   packages_business_task_throttle_save_failed:
     '限速策略保存失败，请检查参数后重试',
   packages_business_task_throttle_conflict_msg:
-    '限速配置已被其他用户更新至最新版本 v{version}，已为您刷新最新状态，请核对后重新提交。',
+    '限速配置已被其他用户更新至最新版本 v{version}。已保留您当前的未保存草稿，请对照最新配置核对后重新提交，或应用最新版本。',
+  packages_business_task_throttle_conflict_latest_summary:
+    '服务端最新版本配置：{summary}',
+  packages_business_task_throttle_conflict_use_latest: '应用最新版本',
   packages_business_task_throttle_stop_gate_title: '等待确认旧执行已停止',
   packages_business_task_throttle_stop_gate_meta:
     '旧 Agent：{agent} ｜ 旧运行代次：{epoch}',

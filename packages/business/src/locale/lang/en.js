@@ -2173,7 +2173,10 @@ export default {
   packages_business_task_throttle_save_failed:
     'Failed to save throttling policy; please check inputs and retry',
   packages_business_task_throttle_conflict_msg:
-    'Policy was updated by another user to v{version}. Latest state has been refreshed; please review and submit again.',
+    'Policy was updated by another user to v{version}. Your unsaved draft is preserved; compare with the latest values below and submit again, or apply the latest version.',
+  packages_business_task_throttle_conflict_latest_summary:
+    'Latest server policy: {summary}',
+  packages_business_task_throttle_conflict_use_latest: 'Use Latest',
   packages_business_task_throttle_stop_gate_title:
     'Waiting for Stop Confirmation',
   packages_business_task_throttle_stop_gate_meta:

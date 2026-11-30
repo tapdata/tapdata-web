@@ -593,3 +593,111 @@ export function validateCdcSampleInterval(raw: unknown): {
   }
   return { valid: true, value: num }
 }
+
+export type ThrottleMonitorRateMode =
+  | 'estimated'
+  | 'estimated_partial'
+  | 'legacy'
+
+export interface ThrottleMonitorSizeSeriesResult {
+  mode: ThrottleMonitorRateMode
+  unitType: 'byte_decimal'
+  avgInput: (number | null)[]
+  avgOutput: (number | null)[]
+  maxInput: (number | null)[]
+  maxOutput: (number | null)[]
+  hasMax: boolean
+  p95Input?: (number | null)[]
+  p95Output?: (number | null)[]
+  p99Input?: (number | null)[]
+  p99Output?: (number | null)[]
+}
+
+function toAbsOrNullSeries(arr: unknown): (number | null)[] {
+  if (!Array.isArray(arr)) return []
+  return arr.map((v) => {
+    if (v === null || v === undefined || v === '') return null
+    const n = Number(v)
+    return Number.isFinite(n) ? Math.abs(n) : null
+  })
+}
+
+function hasAnyFinitePoint(arr: (number | null)[]): boolean {
+  return arr.some((v) => typeof v === 'number' && Number.isFinite(v))
+}
+
+export function resolveThrottleMonitorSizeSeries(
+  data: Record<string, any> | null | undefined,
+  interval?: number | null,
+): ThrottleMonitorSizeSeriesResult {
+  const hasEstimatedFields = Boolean(
+    data &&
+      (Array.isArray(data.estimatedInputBytesRate) ||
+        Array.isArray(data.estimatedOutputBytesRate) ||
+        Array.isArray(data.throttleSampleQualityCode)),
+  )
+  const isAggregated = typeof interval === 'number' && interval > 5000
+
+  if (hasEstimatedFields && data) {
+    const avgInput = toAbsOrNullSeries(data.estimatedInputBytesRate)
+    const avgOutput = toAbsOrNullSeries(data.estimatedOutputBytesRate)
+    const maxInput = isAggregated
+      ? toAbsOrNullSeries(data.maxEstimatedInputBytesRate)
+      : []
+    const maxOutput = isAggregated
+      ? toAbsOrNullSeries(data.maxEstimatedOutputBytesRate)
+      : []
+    const hasMax =
+      isAggregated &&
+      (hasAnyFinitePoint(maxInput) || hasAnyFinitePoint(maxOutput))
+    const qualityCodes: any[] = Array.isArray(data.throttleSampleQualityCode)
+      ? data.throttleSampleQualityCode
+      : []
+    const hasPartial =
+      qualityCodes.some(
+        (c) => c !== null && c !== undefined && Number(c) !== 1,
+      ) ||
+      avgInput.includes(null) ||
+      avgOutput.includes(null)
+    return {
+      mode: hasPartial ? 'estimated_partial' : 'estimated',
+      unitType: 'byte_decimal',
+      avgInput,
+      avgOutput,
+      maxInput,
+      maxOutput,
+      hasMax,
+    }
+  }
+
+  const avgInput = toAbsOrNullSeries(data?.inputSizeQps)
+  const avgOutput = toAbsOrNullSeries(data?.outputSizeQps)
+  const maxInput = isAggregated ? toAbsOrNullSeries(data?.maxInputSizeQps) : []
+  const maxOutput = isAggregated
+    ? toAbsOrNullSeries(data?.maxOutputSizeQps)
+    : []
+  const hasMax =
+    isAggregated &&
+    (hasAnyFinitePoint(maxInput) || hasAnyFinitePoint(maxOutput))
+  return {
+    mode: 'legacy',
+    unitType: 'byte_decimal',
+    avgInput,
+    avgOutput,
+    maxInput,
+    maxOutput,
+    hasMax,
+    p95Input: Array.isArray(data?.inputSizeQps95th)
+      ? toAbsOrNullSeries(data?.inputSizeQps95th)
+      : undefined,
+    p95Output: Array.isArray(data?.outputSizeQps95th)
+      ? toAbsOrNullSeries(data?.outputSizeQps95th)
+      : undefined,
+    p99Input: Array.isArray(data?.inputSizeQps99th)
+      ? toAbsOrNullSeries(data?.inputSizeQps99th)
+      : undefined,
+    p99Output: Array.isArray(data?.outputSizeQps99th)
+      ? toAbsOrNullSeries(data?.outputSizeQps99th)
+      : undefined,
+  }
+}

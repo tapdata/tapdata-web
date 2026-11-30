@@ -267,6 +267,7 @@ async function reload() {
   const seq = ++activeLoadSeq
   const targetTaskId = resolvedTaskId.value
   const targetKind = normalizedKind.value
+  saving.value = false
   policyView.value = null
   draftBaseVersion.value = 0
   policyLoaded.value = false
@@ -325,6 +326,7 @@ function validateDraft(): ThrottleValidationError[] {
 function resetDraft() {
   activeLoadSeq++
   stopPendingPoll()
+  saving.value = false
   if (policyView.value && policyLoaded.value) {
     draftBaseVersion.value = policyView.value.desiredVersion ?? 0
     savedDraftSnapshot.value = policyViewToDraft(policyView.value)
@@ -338,6 +340,155 @@ function resetDraft() {
   saveFailed.value = false
   saveErrorMessage.value = ''
   conflictBanner.value = ''
+}
+
+export interface CapturedThrottleSaveSnapshot {
+  needed: boolean
+  valid: boolean
+  taskId: string
+  kind: ThrottleTaskKind | null
+  payload?: ReturnType<typeof draftToUpdateRequest>
+  loadSeq: number
+}
+
+function applyConflictResult(
+  conflict: NonNullable<ReturnType<typeof extractTaskThrottleConflict>>,
+) {
+  conflictBanner.value = t('packages_business_task_throttle_conflict_msg', {
+    version: conflict.latestVersion,
+  })
+  if (conflict.latestView) {
+    policyView.value = conflict.latestView
+    draftBaseVersion.value = conflict.latestView.desiredVersion ?? 0
+    savedDraftSnapshot.value = policyViewToDraft(conflict.latestView)
+  } else if (
+    typeof conflict.latestVersion === 'number' &&
+    Number.isFinite(conflict.latestVersion) &&
+    conflict.latestVersion > draftBaseVersion.value
+  ) {
+    draftBaseVersion.value = conflict.latestVersion
+  }
+  policyLoaded.value = true
+  policyLoadError.value = false
+  saveFailed.value = false
+  saveErrorMessage.value = ''
+  ElMessage.warning(conflictBanner.value)
+}
+
+function captureSaveSnapshot(
+  targetTaskId?: string,
+): CapturedThrottleSaveSnapshot {
+  const taskId = (targetTaskId || resolvedTaskId.value || '').trim()
+  const kind = normalizedKind.value
+  if (!kind || !props.canEdit) {
+    return { needed: false, valid: true, taskId, kind, loadSeq: activeLoadSeq }
+  }
+  if (policyLoadError.value || (resolvedTaskId.value && !policyLoaded.value)) {
+    if (dirty.value) {
+      ElMessage.error(
+        t('packages_business_task_throttle_load_required_before_save'),
+      )
+      return {
+        needed: true,
+        valid: false,
+        taskId,
+        kind,
+        loadSeq: activeLoadSeq,
+      }
+    }
+    return { needed: false, valid: true, taskId, kind, loadSeq: activeLoadSeq }
+  }
+  const errs = validateDraft()
+  if (errs.length > 0) {
+    ElMessage.error(formatValidationError(errs[0]))
+    return { needed: true, valid: false, taskId, kind, loadSeq: activeLoadSeq }
+  }
+  if (!dirty.value && !saveFailed.value) {
+    return { needed: false, valid: true, taskId, kind, loadSeq: activeLoadSeq }
+  }
+  if (!taskId) {
+    return { needed: false, valid: true, taskId, kind, loadSeq: activeLoadSeq }
+  }
+  return {
+    needed: true,
+    valid: true,
+    taskId,
+    kind,
+    payload: draftToUpdateRequest(
+      draft.value,
+      applicablePhases.value,
+      draftBaseVersion.value,
+    ),
+    loadSeq: activeLoadSeq,
+  }
+}
+
+async function saveCapturedSnapshot(
+  snapshot: CapturedThrottleSaveSnapshot,
+  isStale?: () => boolean,
+): Promise<boolean> {
+  if (!snapshot?.needed) {
+    return snapshot?.valid !== false
+  }
+  if (
+    !snapshot.valid ||
+    !snapshot.kind ||
+    !snapshot.taskId ||
+    !snapshot.payload
+  ) {
+    return false
+  }
+  const staleCheck = () =>
+    Boolean(isStale?.()) ||
+    snapshot.loadSeq !== activeLoadSeq ||
+    (resolvedTaskId.value || '').trim() !== snapshot.taskId
+  if (staleCheck()) {
+    return false
+  }
+  saving.value = true
+  conflictBanner.value = ''
+  saveErrorMessage.value = ''
+  try {
+    const updated = await updateTaskThrottlePolicy(
+      snapshot.kind,
+      snapshot.taskId,
+      snapshot.payload,
+    )
+    if (staleCheck()) {
+      return false
+    }
+    policyView.value = updated
+    draftBaseVersion.value = updated?.desiredVersion ?? 0
+    policyLoaded.value = true
+    policyLoadError.value = false
+    savedDraftSnapshot.value = policyViewToDraft(updated)
+    draft.value = policyViewToDraft(updated)
+    saveFailed.value = false
+    ensurePendingPoll()
+    emit('saved', updated)
+    return true
+  } catch (error: any) {
+    if (staleCheck()) {
+      return false
+    }
+    const conflict = extractTaskThrottleConflict(error)
+    if (conflict) {
+      applyConflictResult(conflict)
+      return false
+    }
+    saveFailed.value = true
+    const serverMsg =
+      error?.response?.data?.message ||
+      error?.message ||
+      t('packages_business_task_throttle_save_failed')
+    saveErrorMessage.value = serverMsg
+    ElMessage.error(serverMsg)
+    return false
+  } finally {
+    if (!staleCheck()) {
+      saving.value = false
+    }
+  }
 }
 
 async function savePolicy(
@@ -368,6 +519,8 @@ async function savePolicy(
     return false
   }
 
+  const seqAtStart = activeLoadSeq
+  const taskIdAtStart = taskId
   const expectedVersion = draftBaseVersion.value
   const payload = draftToUpdateRequest(
     draft.value,
@@ -380,6 +533,12 @@ async function savePolicy(
   saveErrorMessage.value = ''
   try {
     const updated = await updateTaskThrottlePolicy(kind, taskId, payload)
+    if (
+      seqAtStart !== activeLoadSeq ||
+      (resolvedTaskId.value && resolvedTaskId.value !== taskIdAtStart)
+    ) {
+      return false
+    }
     policyView.value = updated
     draftBaseVersion.value = updated?.desiredVersion ?? 0
     policyLoaded.value = true
@@ -398,20 +557,15 @@ async function savePolicy(
     }
     return true
   } catch (error: any) {
+    if (
+      seqAtStart !== activeLoadSeq ||
+      (resolvedTaskId.value && resolvedTaskId.value !== taskIdAtStart)
+    ) {
+      return false
+    }
     const conflict = extractTaskThrottleConflict(error)
     if (conflict) {
-      conflictBanner.value = t('packages_business_task_throttle_conflict_msg', {
-        version: conflict.latestVersion,
-      })
-      if (conflict.latestView) {
-        policyView.value = conflict.latestView
-        draftBaseVersion.value = conflict.latestView.desiredVersion ?? 0
-        policyLoaded.value = true
-        policyLoadError.value = false
-        savedDraftSnapshot.value = policyViewToDraft(conflict.latestView)
-        draft.value = policyViewToDraft(conflict.latestView)
-      }
-      ElMessage.warning(conflictBanner.value)
+      applyConflictResult(conflict)
       return false
     }
 
@@ -424,7 +578,12 @@ async function savePolicy(
     ElMessage.error(serverMsg)
     return false
   } finally {
-    saving.value = false
+    if (
+      seqAtStart === activeLoadSeq &&
+      (!resolvedTaskId.value || resolvedTaskId.value === taskIdAtStart)
+    ) {
+      saving.value = false
+    }
   }
 }
 
@@ -514,6 +673,34 @@ const hasConfirmedApplied = computed(() => {
       policyView.value.appliedVersion > 0 &&
       policyView.value.appliedPhases,
   )
+})
+
+function formatPhaseConfigSummary(
+  phases?: Partial<Record<ThrottlePhase, ThrottlePhaseLimit>> | null,
+): string {
+  return applicablePhases.value
+    .map((phase) => {
+      const limit = phases?.[phase]
+      if (!limit?.enabled) {
+        return `${phaseLabel(phase)}: ${t('packages_business_task_throttle_phase_summary_off')}`
+      }
+      const parts: string[] = []
+      if (limit.bytesPerSec && limit.bytesPerSec > 0) {
+        parts.push(`${formatMbPerSec(limit.bytesPerSec)} MB/s`)
+      }
+      if (limit.eventsPerSec && limit.eventsPerSec > 0) {
+        parts.push(`${limit.eventsPerSec} QPS`)
+      }
+      return `${phaseLabel(phase)}: ${parts.join(' / ') || t('packages_business_task_throttle_phase_summary_off')}`
+    })
+    .join(' · ')
+}
+
+const conflictLatestSummary = computed(() => {
+  if (!conflictBanner.value || !policyView.value) {
+    return ''
+  }
+  return formatPhaseConfigSummary(policyView.value.desiredPhases)
 })
 
 function formatAppliedPhaseSummary(phase: ThrottlePhase): string {
@@ -634,6 +821,8 @@ defineExpose({
   hasDirtyChanges,
   hasEnabledPolicy,
   validateDraft,
+  captureSaveSnapshot,
+  saveCapturedSnapshot,
   savePolicy,
   saveIfNeeded,
   reload,
@@ -690,7 +879,7 @@ defineExpose({
           </span>
         </div>
 
-        <!-- CAS 版本冲突提醒 -->
+        <!-- CAS 版本冲突提醒（保留用户当前草稿 + 展示服务端最新版本） -->
         <div
           v-if="conflictBanner"
           class="throttle-banner throttle-banner--warning"
@@ -713,7 +902,27 @@ defineExpose({
               stroke-linecap="round"
             />
           </svg>
-          <span class="throttle-banner__text">{{ conflictBanner }}</span>
+          <div class="throttle-banner__body">
+            <div>{{ conflictBanner }}</div>
+            <div v-if="conflictLatestSummary" class="fw-sub">
+              {{
+                t('packages_business_task_throttle_conflict_latest_summary', {
+                  summary: conflictLatestSummary,
+                })
+              }}
+            </div>
+            <div v-if="props.canEdit" class="mt-1">
+              <el-button
+                size="small"
+                type="warning"
+                plain
+                :disabled="saving"
+                @click="resetDraft"
+              >
+                {{ t('packages_business_task_throttle_conflict_use_latest') }}
+              </el-button>
+            </div>
+          </div>
         </div>
 
         <!-- 防双写停止门禁横幅 -->

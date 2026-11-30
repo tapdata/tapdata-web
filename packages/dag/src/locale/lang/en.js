@@ -1368,5 +1368,7 @@ export default {
     'Task settings were saved, but the throttling policy failed to save. Fix or retry saving throttling before starting.',
   packages_dag_task_throttle_sample_interval_unavailable: 'Unavailable',
   packages_dag_task_throttle_rate_quality_partial:
-    'Some sampling points are missing or fell back to legacy metrics.',
+    'Some sampling points are missing or unready; gaps are shown as "-" rather than 0.',
+  packages_dag_task_throttle_rate_legacy_notice:
+    'Showing legacy byte metering (non-event-v1 estimated data rate).',
 }

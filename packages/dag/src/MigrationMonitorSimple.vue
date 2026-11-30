@@ -7,6 +7,7 @@ import { batchMeasurements } from '@tap/api/src/core/measurement'
 import { findOneSharedCache } from '@tap/api/src/core/shared-cache'
 import { getTaskRecords, resetTask, startTask } from '@tap/api/src/core/task'
 import NodeLog from '@tap/business/src/components/logs/NodeLog.vue'
+import { resolveThrottleMonitorSizeSeries } from '@tap/business/src/components/task-throttle/utils'
 import UpgradeCharges from '@tap/business/src/components/UpgradeCharges.vue'
 import UpgradeFee from '@tap/business/src/components/UpgradeFee.vue'
 import {
@@ -349,6 +350,22 @@ export default {
       return sourceNode?.enableConcurrentRead
     },
 
+    throttleRateNoticeKey() {
+      const data = this.quota?.samples?.lineChartData?.[0]
+      if (!data) return ''
+      const mode = resolveThrottleMonitorSizeSeries(
+        data,
+        this.quota?.interval,
+      ).mode
+      if (mode === 'estimated_partial') {
+        return 'packages_dag_task_throttle_rate_quality_partial'
+      }
+      if (mode === 'legacy') {
+        return 'packages_dag_task_throttle_rate_legacy_notice'
+      }
+      return ''
+    },
+
     qpsMap() {
       const data = this.quota.samples?.lineChartData?.[0]
       if (!data) {
@@ -363,14 +380,26 @@ export default {
           ],
         }
       }
-      const { time = [] } = this.quota
-      // const { inputQps = [], outputQps = [], inputSizeQps = [], outputSizeQps = [] } = data
-      // const
-      // this.labelUnitType = data.inputSizeQps ? 'byte' : ''
-      const inputQps = data.inputQps?.map((t) => Math.abs(t))
-      const outputQps = data.outputQps?.map((t) => Math.abs(t))
-      const inputSizeQps = data.inputSizeQps?.map((t) => Math.abs(t))
-      const outputSizeQps = data.outputSizeQps?.map((t) => Math.abs(t))
+      const { time = [], interval } = this.quota
+      const absOrNull = (arr) =>
+        arr?.map((t) =>
+          t === null || t === undefined ? null : Math.abs(Number(t)),
+        )
+      const inputQps = absOrNull(data.inputQps)
+      const outputQps = absOrNull(data.outputQps)
+      const sizeSeries = resolveThrottleMonitorSizeSeries(data, interval)
+      const sizeNames = [
+        i18n.t('public_time_input'),
+        i18n.t('public_time_output'),
+      ]
+      const sizeValues = [sizeSeries.avgInput, sizeSeries.avgOutput]
+      if (sizeSeries.hasMax) {
+        sizeValues.push(sizeSeries.maxInput, sizeSeries.maxOutput)
+        sizeNames.push(
+          i18n.t('public_time_max_input', { unit: '' }),
+          i18n.t('public_time_max_output', { unit: '' }),
+        )
+      }
       // 计算距离增量时间点，最近的时间点
       const milestone = this.dataflow.attrs?.milestone || {}
       const snapshotDoneAt = milestone.SNAPSHOT?.end
@@ -416,7 +445,9 @@ export default {
           value: [inputQps, outputQps],
         }),
         size: Object.assign(cloneDeep(opt), {
-          value: [inputSizeQps, outputSizeQps],
+          name: sizeNames,
+          value: sizeValues,
+          serieOptions: sizeValues.map(() => ({ connectNulls: false })),
         }),
       }
     },
@@ -2322,9 +2353,13 @@ export default {
                               <span
                                 class="inline-flex align-items-center align-self-start"
                               >
-                                <span class="mr-2 font-color-dark fw-sub"
-                                  >QPS(Q/S)</span
-                                >
+                                <span class="mr-2 font-color-dark fw-sub">{{
+                                  qpsChartsType === 'size'
+                                    ? $t(
+                                        'packages_dag_task_throttle_estimated_data_rate',
+                                      )
+                                    : 'QPS(Q/S)'
+                                }}</span>
                                 <VIcon size="16" class="color-primary"
                                   >info</VIcon
                                 >
@@ -2344,11 +2379,19 @@ export default {
                             :color="['#26CF6C', '#2C65FF']"
                             :time-format="timeFormat"
                             :label-unit-type="
-                              qpsChartsType === 'size' ? 'byte' : ''
+                              qpsChartsType === 'size' ? 'byte_decimal' : ''
                             "
                             auto-scale
                             class="line-chart"
                           />
+                          <div
+                            v-if="
+                              qpsChartsType === 'size' && throttleRateNoticeKey
+                            "
+                            class="fs-8 font-color-sslight mt-1"
+                          >
+                            {{ $t(throttleRateNoticeKey) }}
+                          </div>
                         </div>
                       </div>
                       <div class="info-box border rounded-lg p-3 flex-1">

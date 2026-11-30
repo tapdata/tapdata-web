@@ -1175,5 +1175,7 @@ export default {
     '任務基礎設定已儲存，但限速策略儲存失敗，請修正後重試儲存限速設定。',
   packages_dag_task_throttle_sample_interval_unavailable: '不可用',
   packages_dag_task_throttle_rate_quality_partial:
-    '部分時段樣本缺失或已回退為歷史指標口徑',
+    '部分時段樣本缺失或採樣品質未就緒，缺失點按空缺（-）展示，與有效 0 速率區分',
+  packages_dag_task_throttle_rate_legacy_notice:
+    '目前展示為歷史計量口徑（非 event-v1 估算速率）',
 }

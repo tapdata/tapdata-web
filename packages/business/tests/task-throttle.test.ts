@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { extractTaskThrottleConflict } from '../../../packages/api/src/core/task-throttle-conflict.ts'
 import {
   buildThrottleLimitSeries,
   bytesPerSecToMbPerSec,
@@ -14,6 +15,7 @@ import {
   normalizeThrottleTaskKind,
   policyViewToDraft,
   resolveThrottleBadgeState,
+  resolveThrottleMonitorSizeSeries,
   validateCdcSampleInterval,
   validateThrottleDraft,
 } from '../src/components/task-throttle/utils.ts'
@@ -574,4 +576,106 @@ test('draftToUpdateRequest preserves exact non-round byte limits like 1501 B/s w
   draft.CDC.mbPerSecInput = '0.003'
   const changedByteReq = draftToUpdateRequest(draft, ['CDC'], 3)
   assert.equal(changedByteReq.phases.CDC?.bytesPerSec, 3000)
+})
+
+test('resolveThrottleMonitorSizeSeries unifies event-v1 avg/max, preserves null gaps and zero, and isolates legacy fallback', () => {
+  // 1. Aggregated event-v1 (interval=60000): uses estimated avg & maxEstimated* ONLY, ignores legacy maxInputSizeQps, flags partial on null/quality!=1
+  const eventV1Res = resolveThrottleMonitorSizeSeries(
+    {
+      estimatedInputBytesRate: [1000, null, 0],
+      estimatedOutputBytesRate: [800, null, 0],
+      maxEstimatedInputBytesRate: [2500, null, 0],
+      maxEstimatedOutputBytesRate: [1900, null, 0],
+      maxInputSizeQps: [999_999, 999_999, 999_999],
+      maxOutputSizeQps: [888_888, 888_888, 888_888],
+      throttleSampleQualityCode: [1, null, 1],
+    },
+    60_000,
+  )
+  assert.equal(eventV1Res.mode, 'estimated_partial')
+  assert.equal(eventV1Res.unitType, 'byte_decimal')
+  assert.deepEqual(eventV1Res.avgInput, [1000, null, 0])
+  assert.deepEqual(eventV1Res.avgOutput, [800, null, 0])
+  assert.equal(eventV1Res.hasMax, true)
+  assert.deepEqual(eventV1Res.maxInput, [2500, null, 0])
+  assert.deepEqual(eventV1Res.maxOutput, [1900, null, 0])
+
+  // 2. Aggregated event-v1 WITHOUT maxEstimated* must NOT fall back to legacy maxInputSizeQps
+  const eventV1NoMax = resolveThrottleMonitorSizeSeries(
+    {
+      estimatedInputBytesRate: [1000, 2000],
+      estimatedOutputBytesRate: [500, 1500],
+      maxInputSizeQps: [999_999, 999_999],
+      maxOutputSizeQps: [888_888, 888_888],
+      throttleSampleQualityCode: [1, 1],
+    },
+    60_000,
+  )
+  assert.equal(eventV1NoMax.mode, 'estimated')
+  assert.equal(eventV1NoMax.hasMax, false)
+
+  // 3. Legacy metrics fallback when event-v1 fields are absent
+  const legacyRes = resolveThrottleMonitorSizeSeries(
+    {
+      inputSizeQps: [1024, 2048],
+      outputSizeQps: [512, 1024],
+      maxInputSizeQps: [4096, 8192],
+      maxOutputSizeQps: [2048, 4096],
+    },
+    60_000,
+  )
+  assert.equal(legacyRes.mode, 'legacy')
+  assert.equal(legacyRes.unitType, 'byte_decimal')
+  assert.equal(legacyRes.hasMax, true)
+  assert.deepEqual(legacyRes.avgInput, [1024, 2048])
+  assert.deepEqual(legacyRes.maxInput, [4096, 8192])
+})
+
+test('extractTaskThrottleConflict handles RequestClient response body, AxiosError 409, and inner detail envelopes', () => {
+  const latestView = { taskId: 't1', desiredVersion: 2, applyStatus: 'APPLIED' }
+  // Shape 1: RequestClient throws error.response.data directly (no HTTP status attached)
+  assert.deepEqual(
+    extractTaskThrottleConflict({
+      code: 'VERSION_CONFLICT',
+      message: 'Version conflict',
+      data: {
+        errorCode: 'VERSION_CONFLICT',
+        latestVersion: 2,
+        latestView,
+      },
+    }),
+    {
+      errorCode: 'VERSION_CONFLICT',
+      latestVersion: 2,
+      latestView,
+    },
+  )
+
+  // Shape 2: Raw AxiosError with status=409
+  assert.deepEqual(
+    extractTaskThrottleConflict({
+      response: {
+        status: 409,
+        data: {
+          code: 'VERSION_CONFLICT',
+          data: { latestVersion: 4, latestView: { desiredVersion: 4 } },
+        },
+      },
+    }),
+    {
+      errorCode: 'VERSION_CONFLICT',
+      latestVersion: 4,
+      latestView: { desiredVersion: 4 },
+    },
+  )
+
+  // Non-409 status or unrelated error returns null
+  assert.equal(
+    extractTaskThrottleConflict({ status: 500, code: 'VERSION_CONFLICT' }),
+    null,
+  )
+  assert.equal(
+    extractTaskThrottleConflict({ code: 'OTHER_ERROR', message: 'fail' }),
+    null,
+  )
 })

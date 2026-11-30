@@ -8,6 +8,7 @@ import {
 import { getTaskById, patchTask } from '@tap/api/src/core/task'
 import SchemaToForm from '@tap/form/src/SchemaToForm.vue'
 import dayjs from 'dayjs'
+import { cloneDeep } from 'lodash-es'
 import TaskThrottlePanel from '../../components/task-throttle/TaskThrottlePanel.vue'
 
 export default {
@@ -21,6 +22,8 @@ export default {
       taskStatus: '',
       advancedCollapse: [],
       loading: false,
+      saving: false,
+      sessionSeq: 0,
       editForm: {
         id: '',
         name: '',
@@ -57,7 +60,7 @@ export default {
     }
   },
   methods: {
-    init() {
+    init(seq = this.sessionSeq) {
       this.editForm = {
         id: '',
         name: '',
@@ -65,14 +68,18 @@ export default {
         syncPoints: [],
       }
       this.schemaData = null
-      this.loadDag()
-      this.loadData()
+      this.dag = null
+      this.loadDag(seq)
+      this.loadData(seq)
     },
 
-    loadData() {
+    loadData(seq = this.sessionSeq) {
+      const targetTaskId = this.taskId
+      if (!targetTaskId) return
       this.loading = true
-      getLogcollectorDetail(this.taskId)
+      getLogcollectorDetail(targetTaskId)
         .then((task) => {
+          if (seq !== this.sessionSeq || this.taskId !== targetTaskId) return
           this.taskStatus = task.status || ''
           this.editForm.name = task.name
           this.editForm.storageTime = task.storageTime
@@ -105,16 +112,21 @@ export default {
           }
         })
         .finally(() => {
-          this.loading = false
+          if (seq === this.sessionSeq && this.taskId === targetTaskId) {
+            this.loading = false
+          }
         })
     },
 
     // 获取任务的dag
-    async loadDag() {
+    async loadDag(seq = this.sessionSeq) {
+      const targetTaskId = this.taskId
+      if (!targetTaskId) return
       let dag = this.$store.getters['dataflow/dag']
 
       if (!dag?.edges?.length || !dag?.nodes?.length) {
-        const task = await getTaskById(this.taskId)
+        const task = await getTaskById(targetTaskId)
+        if (seq !== this.sessionSeq || this.taskId !== targetTaskId) return
         const outputsMap = {}
         const inputsMap = {}
 
@@ -141,15 +153,18 @@ export default {
         })
       }
 
+      if (seq !== this.sessionSeq || this.taskId !== targetTaskId) return
       this.dag = dag
 
       for (const node of dag.nodes) {
+        if (seq !== this.sessionSeq || this.taskId !== targetTaskId) return
         if (node.type === 'hazelcastIMDG') {
           this.dagForm.cdcConcurrent = node.cdcConcurrent || false
           this.dagForm.cdcConcurrentWriteNum = node.cdcConcurrentWriteNum || 4
         } else if (node.type === 'logCollector') {
           // 获取连接信息
           const con = await fetchDatabaseTypeByPdkHash(node.attrs.pdkHash)
+          if (seq !== this.sessionSeq || this.taskId !== targetTaskId) return
           const nodeProperties = con.properties?.node?.properties
 
           this.dagForm.increaseReadSize = node.increaseReadSize ?? 1
@@ -170,6 +185,9 @@ export default {
           if (nodeConfig) {
             if (connectionId) {
               const connectionInfo = await getConnectionNoSchema(connectionId)
+              if (seq !== this.sessionSeq || this.taskId !== targetTaskId) {
+                return
+              }
               attrs.db_version = connectionInfo.db_version
             }
 
@@ -208,9 +226,11 @@ export default {
     },
 
     open(id) {
+      this.sessionSeq += 1
+      this.saving = false
       this.taskId = id
       this.advancedCollapse = []
-      this.init()
+      this.init(this.sessionSeq)
       this.visible = true
       this.$nextTick(() => {
         this.$refs.throttlePanelRef?.reload?.()
@@ -218,44 +238,107 @@ export default {
     },
 
     handleClose() {
+      this.sessionSeq += 1
+      this.saving = false
       this.$refs.throttlePanelRef?.resetDraft?.()
       this.advancedCollapse = []
       this.taskId = ''
+      this.dag = null
       this.visible = false
     },
 
+    buildTaskDagPayload(targetTaskId) {
+      const { dag } = this
+      if (!dag?.nodes?.length || !targetTaskId) return null
+      const dagCopy = cloneDeep(dag)
+      const { cdcConcurrent, cdcConcurrentWriteNum, increaseReadSize } =
+        this.dagForm
+      const getFormValues = this.$refs.schemaToForm?.getFormValues() || {}
+      dagCopy.nodes.forEach((el) => {
+        if (el.type === 'hazelcastIMDG') {
+          Object.assign(el, {
+            cdcConcurrent,
+            cdcConcurrentWriteNum,
+          })
+        } else if (el.type === 'logCollector') {
+          const { $inputs, $outputs, ...formVal } = getFormValues
+          Object.assign(el, {
+            nodeConfig: formVal.nodeConfig,
+            storageTime: this.editForm.storageTime,
+            increaseReadSize,
+          })
+        }
+      })
+      return {
+        id: targetTaskId,
+        dag: dagCopy,
+      }
+    },
+
     async handleSave(...args) {
+      if (this.saving) return
+      const saveSessionSeq = this.sessionSeq
+      const targetTaskId = this.taskId
+      if (!targetTaskId) return
+      const isStale = () =>
+        !this.visible ||
+        this.sessionSeq !== saveSessionSeq ||
+        this.taskId !== targetTaskId
+
       const valid = await this.$refs.form
         ?.validate()
         .then(() => true)
         .catch(() => false)
-      if (!valid) return
+      if (!valid || isStale()) return
 
-      const throttleErrors =
-        this.$refs.throttlePanelRef?.validateDraft?.() || []
-      if (throttleErrors.length > 0) {
+      const throttleSnapshot =
+        this.$refs.throttlePanelRef?.captureSaveSnapshot?.(targetTaskId)
+      if (throttleSnapshot && !throttleSnapshot.valid) {
         this.advancedCollapse = ['throttle']
         return
       }
+      if (isStale()) return
 
-      await patchLogcollectorId(this.taskId, this.editForm)
-      await this.saveTaskDag()
-      const throttleOk =
-        (await this.$refs.throttlePanelRef?.saveIfNeeded?.(this.taskId)) ?? true
-      if (!throttleOk) {
-        this.advancedCollapse = ['throttle']
-        this.$message.warning(
-          this.$t('packages_business_task_throttle_partial_save_warn'),
+      const editFormSnapshot = cloneDeep(this.editForm)
+      const dagPayload = this.buildTaskDagPayload(targetTaskId)
+
+      this.saving = true
+      try {
+        await patchLogcollectorId(targetTaskId, editFormSnapshot)
+        if (isStale()) return
+
+        if (dagPayload) {
+          await patchTask(dagPayload)
+          if (isStale()) return
+        }
+
+        if (throttleSnapshot?.needed) {
+          const throttleOk =
+            (await this.$refs.throttlePanelRef?.saveCapturedSnapshot?.(
+              throttleSnapshot,
+              isStale,
+            )) ?? true
+          if (isStale()) return
+          if (!throttleOk) {
+            this.advancedCollapse = ['throttle']
+            this.$message.warning(
+              this.$t('packages_business_task_throttle_partial_save_warn'),
+            )
+            return
+          }
+        }
+
+        if (isStale()) return
+        this.$emit('success', ...args)
+        this.$message.success(
+          this.$t('packages_business_shared_cdc_setting_message_edit_save'),
         )
-        return
+        this.handleClose()
+      } finally {
+        if (this.sessionSeq === saveSessionSeq) {
+          this.saving = false
+        }
       }
-
-      this.$emit('success', ...args)
-      this.$message.success(
-        this.$t('packages_business_shared_cdc_setting_message_edit_save'),
-      )
-      this.init()
-      this.handleClose()
     },
 
     getPickerOptions(val, item) {
@@ -436,7 +519,7 @@ export default {
         <ElButton @click="handleClose">{{
           $t('public_button_cancel')
         }}</ElButton>
-        <ElButton type="primary" @click="handleSave">{{
+        <ElButton type="primary" :loading="saving" @click="handleSave">{{
           $t('public_button_save')
         }}</ElButton>
       </span>
