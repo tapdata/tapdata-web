@@ -9,6 +9,8 @@ export default {
   packages_business_verification_cq_helpUnwind:
     '将 items 数组的每个元素展开为独立文档。',
   packages_business_verification_cq_helpCount: '统计所选集合的文档数。',
+  packages_business_verification_cq_samplesOmitted:
+    '部分一致样例因结果大小限制被省略。字段值未截断，全部查询结果仍参与校验。',
   packages_business_verification_cq_samplesUnavailable:
     '该历史校验未保存结果样例，重新执行校验后可查看。',
   packages_business_verification_cq_exactMatch: '精确一致',

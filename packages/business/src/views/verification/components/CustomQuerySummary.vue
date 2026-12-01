@@ -177,6 +177,13 @@ function display(
       :closable="false"
       :title="$t('packages_business_verification_cq_samplesUnavailable')"
     />
+    <el-alert
+      v-if="stats.status === 'done' && stats.matchedSamplesOmitted"
+      class="my-2"
+      type="info"
+      :closable="false"
+      :title="$t('packages_business_verification_cq_samplesOmitted')"
+    />
     <p class="my-2">
       {{ $t('packages_business_verification_cq_ignored') }}:
       {{

@@ -11,6 +11,8 @@ export default {
     'Expand each items array element into a separate document.',
   packages_business_verification_cq_helpCount:
     'Count documents in the selected collection.',
+  packages_business_verification_cq_samplesOmitted:
+    'Some matched samples were omitted because of the result size limit. Field values are not truncated; all query results are still compared.',
   packages_business_verification_cq_samplesUnavailable:
     'This historical run has no saved result samples. Run the verification again to see samples.',
   packages_business_verification_cq_exactMatch: 'Exact match',

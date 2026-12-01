@@ -9,6 +9,8 @@ export default {
   packages_business_verification_cq_helpUnwind:
     '將 items 陣列的每個元素展開為獨立文件。',
   packages_business_verification_cq_helpCount: '統計所選集合的文件數。',
+  packages_business_verification_cq_samplesOmitted:
+    '部分一致樣例因結果大小限制被省略。欄位值未截斷，全部查詢結果仍參與校驗。',
   packages_business_verification_cq_samplesUnavailable:
     '該歷史校驗未儲存結果範例，重新執行校驗後可查看。',
   packages_business_verification_cq_exactMatch: '精確一致',
