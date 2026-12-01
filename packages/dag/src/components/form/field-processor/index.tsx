@@ -14,6 +14,7 @@ import {
   useForm,
 } from '@tap/form'
 import i18n from '@tap/i18n'
+import { ElMessageBox } from 'element-plus'
 import { debounce } from 'lodash-es'
 import { computed, defineComponent, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -21,6 +22,12 @@ import { useDataflowStore } from '../../../stores/dataflow.store'
 import { restoreSelectedFieldState } from './field-restore.mjs'
 import { InnerInput } from './inner-input.mjs'
 import './style.scss'
+
+interface FieldMappingRow {
+  sourceFieldName: string
+  targetFieldName: string
+  isShow: boolean
+}
 
 // onChange 懒触发前后缀的变化， 备选方案
 const FormInput = defineComponent({
@@ -693,7 +700,8 @@ export const FieldRenameProcessor = connect(
         const formRef = useForm()
         const form = formRef.value
         const list = ref([])
-        const tableList = ref([])
+        const tableList = ref<FieldMappingRow[]>([])
+        const checkedFieldNames = ref(new Set<string>())
         const defaultTargetFieldNames = new Map()
         const defaultOperation = {
           prefix: '',
@@ -713,7 +721,6 @@ export const FieldRenameProcessor = connect(
           fieldCount: '',
           checkAll: false,
           checkedTables: [],
-          checkedFields: [],
           position: 0,
           dataFlow: '',
           searchTable: '',
@@ -793,20 +800,6 @@ export const FieldRenameProcessor = connect(
           loadData()
         }, 200)
 
-        const doSearchField = () => {
-          if (config.searchField.trim()) {
-            config.searchField = config.searchField.trim().toString() //去空格
-            tableList.value = config.target.filter((v) => {
-              const str = `${v.sourceFieldName}${
-                v.targetFieldName
-              }`.toLowerCase()
-              return str.includes(config.searchField.toLowerCase())
-            })
-          } else {
-            tableList.value = config.target
-          }
-        }
-
         const columns = computed(() => [
           {
             type: 'selection',
@@ -853,7 +846,13 @@ export const FieldRenameProcessor = connect(
           }
         })
 
-        let fieldsMapping = form.values.fieldsMapping
+        const visibleSelectedFields = computed(() =>
+          filterFieldList.value.filter((field) =>
+            checkedFieldNames.value.has(field.sourceFieldName),
+          ),
+        )
+
+        let fieldsMapping = form.values.fieldsMapping || []
         const restOp = {
           prefix: '',
           suffix: '',
@@ -944,21 +943,17 @@ export const FieldRenameProcessor = connect(
         }
 
         //选择右侧字段
-        const doSelectionField = (value) => {
-          config.checkedFields = value
-        }
-
-        // 清空选中字段
-        const doClearSelection = () => {
-          config.checkedFields = []
+        const doSelectionField = (rows: FieldMappingRow[]) => {
+          checkedFieldNames.value = new Set(
+            rows.map((row) => row.sourceFieldName),
+          )
         }
 
         const updateView = (index) => {
           tableRef.value?.clearSelection()
           config.position = index
           config.selectTableRow = list.value[index]
-          config.target = config.selectTableRow?.fieldsMapping || []
-          tableList.value = config.target
+          tableList.value = config.selectTableRow?.fieldsMapping || []
           config.fieldCount =
             config.selectTableRow?.sourceFieldCount -
               config.selectTableRow?.userDeletedNum || 0
@@ -1101,11 +1096,7 @@ export const FieldRenameProcessor = connect(
           )
         }
 
-        const showBatchRemove = computed(() => {
-          return config.checkedFields.some((field) => !!field.isShow)
-        })
-
-        const restoreFields = (fields) => {
+        const restoreFields = (fields: FieldMappingRow[]) => {
           const qualifiedName = config.selectTableRow?.sourceQualifiedName
           const selectedFieldNames = fields.map(
             (field) => field.sourceFieldName,
@@ -1126,7 +1117,10 @@ export const FieldRenameProcessor = connect(
           updateDeletedNum(config.selectTableRow)
         }
 
-        const updateFieldsShow = (isShow) => {
+        const batchRemove = () => {
+          const fields = visibleSelectedFields.value
+          if (fields.length === 0) return
+
           const qualifiedName = config.selectTableRow?.sourceQualifiedName
           let table = fieldsMapping.find(
             (map) => map.qualifiedName === qualifiedName,
@@ -1149,41 +1143,66 @@ export const FieldRenameProcessor = connect(
             fieldsMapping.push(table)
           }
 
-          const selectedFieldNames = new Set(
-            config.checkedFields.map((field) => field.sourceFieldName),
-          )
-          const selectedFields = tableList.value.filter((field) =>
-            selectedFieldNames.has(field.sourceFieldName),
-          )
           const fieldMap = mappingField(table.fields) || {}
-          selectedFields.forEach((field) => {
-            field.isShow = isShow
+          fields.forEach((field) => {
+            field.isShow = false
             fieldMap[field.sourceFieldName] = {
               sourceFieldName: field.sourceFieldName,
               targetFieldName: field.targetFieldName,
-              isShow,
+              isShow: false,
               migrateType: 'custom',
             }
           })
 
           table.fields = toList(fieldMap)
-          form.fieldsMapping = fieldsMapping
+          form.setValuesIn('fieldsMapping', fieldsMapping)
           emit('change', fieldsMapping)
           updateDeletedNum(config.selectTableRow)
         }
 
-        const batchRemove = () => {
-          updateFieldsShow(false)
+        const batchShow = async () => {
+          const fields = visibleSelectedFields.value
+          if (fields.length === 0) return
+
+          const table = config.selectTableRow
+          try {
+            await ElMessageBox.confirm(
+              i18n.t('packages_dag_field_processor_batch_restore_warning', {
+                count: fields.length,
+              }),
+              i18n.t('public_message_title_prompt'),
+              {
+                type: 'warning',
+                confirmButtonText: i18n.t('public_button_confirm'),
+                cancelButtonText: i18n.t('public_button_cancel'),
+              },
+            )
+          } catch {
+            return
+          }
+
+          if (config.selectTableRow === table) {
+            restoreFields(fields)
+          }
         }
 
-        const batchShow = () => {
-          restoreFields(config.checkedFields)
-        }
+        const batchActionState = computed(() => {
+          const count = visibleSelectedFields.value.length
+          return {
+            disabled: props.disabled || count === 0,
+            maskLabel: i18n.t('packages_dag_field_processor_batch_mask', {
+              count,
+            }),
+            restoreLabel: i18n.t('packages_dag_field_processor_batch_restore', {
+              count,
+            }),
+          }
+        })
 
         const renderOperationHeader = () => (
           <div class="field-bulk-actions flex align-center justify-content-center gap-1">
             <ElTooltip
-              content={i18n.t('packages_form_field_processor_index_pingbi')}
+              content={batchActionState.value.maskLabel}
               placement="top"
               disabled={props.disabled}
               enterable={false}
@@ -1191,10 +1210,8 @@ export const FieldRenameProcessor = connect(
             >
               <ElButton
                 class="field-bulk-button"
-                aria-label={i18n.t(
-                  'packages_form_field_processor_index_pingbi',
-                )}
-                disabled={props.disabled || config.checkedFields.length === 0}
+                aria-label={batchActionState.value.maskLabel}
+                disabled={batchActionState.value.disabled}
                 text
                 type="primary"
                 onClick={batchRemove}
@@ -1203,7 +1220,7 @@ export const FieldRenameProcessor = connect(
               </ElButton>
             </ElTooltip>
             <ElTooltip
-              content={i18n.t('packages_form_field_processor_index_huifu')}
+              content={batchActionState.value.restoreLabel}
               placement="top"
               disabled={props.disabled}
               enterable={false}
@@ -1211,8 +1228,8 @@ export const FieldRenameProcessor = connect(
             >
               <ElButton
                 class="field-bulk-button"
-                aria-label={i18n.t('packages_form_field_processor_index_huifu')}
-                disabled={props.disabled || config.checkedFields.length === 0}
+                aria-label={batchActionState.value.restoreLabel}
+                disabled={batchActionState.value.disabled}
                 text
                 type="primary"
                 onClick={batchShow}
@@ -1462,7 +1479,6 @@ export const FieldRenameProcessor = connect(
                         modelValue={config.searchField}
                         onInput={(val) => {
                           config.searchField = val
-                          doSearchField()
                         }}
                       >
                         {{
@@ -1482,7 +1498,6 @@ export const FieldRenameProcessor = connect(
                     item-key="sourceFieldName"
                     row-class-name={tableRowClassName}
                     onSelectionChange={doSelectionField}
-                    onClearSelection={doClearSelection}
                     class={[
                       'field-processor-list bg-light dark:bg-white/5 rounded-xl flex-fill h-0',
                       { 'is-disabled': props.disabled },
