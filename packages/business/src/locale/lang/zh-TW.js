@@ -1,6 +1,27 @@
 export default {
+  packages_business_verification_cq_connection: '連線',
+  packages_business_verification_cq_helpMatch:
+    '篩選文件；下方篩選運算子需放在 $match 內。複製完整陣列到查詢編輯器中。',
+  packages_business_verification_cq_helpGroup:
+    '按 category 分組並對 amount 求和，請替換為集合中的欄位名稱。',
+  packages_business_verification_cq_helpProject: '選擇欄位並排除 _id。',
+  packages_business_verification_cq_helpSort: '按 price 升冪排列。',
+  packages_business_verification_cq_helpUnwind:
+    '將 items 陣列的每個元素展開為獨立文件。',
+  packages_business_verification_cq_helpCount: '統計所選集合的文件數。',
+  packages_business_verification_cq_samplesUnavailable:
+    '該歷史校驗未儲存結果範例，重新執行校驗後可查看。',
+  packages_business_verification_cq_exactMatch: '精確一致',
+  packages_business_verification_cq_withinTolerance: '容差內一致',
+  packages_business_verification_cq_sampleRow: '範例列',
+  packages_business_verification_cq_sampleCount:
+    '本次共有 {total} 列一致，以下顯示其中 {shown} 列（上限為預設最大結果列數的 1%，向上取整），按結果鍵配對。',
+  packages_business_verification_cq_samples: '本次校驗的結果範例',
+  packages_business_verification_cq_compareResult: '比較結論',
+  packages_business_verification_cq_mongoHelp:
+    '請輸入唯讀 JSON 聚合管道陣列，執行時使用上方選擇的集合。不支援 db.collection.find(...) 等 shell 命令或 JavaScript 指令碼。 說明視窗中的篩選條件需放入 $match 階段，例如：{pipeline}。此範例不限制校驗列數。',
   packages_business_verification_cq_collection: '集合',
-  packages_business_verification_cq_pipeline: '唯讀 Mongo Pipeline（JSON）',
+  packages_business_verification_cq_pipeline: 'MongoDB 查詢（JSON 管道）',
   packages_business_verification_cq_sql: '唯讀 SQL',
   packages_business_verification_cq_timezone: '查詢時區（留空使用連線設定）',
   packages_business_verification_cq_test: '測試查詢',
@@ -37,7 +58,7 @@ export default {
   packages_business_verification_cq_matched: '一致列數',
   packages_business_verification_cq_sourceOnly: '來源端獨有',
   packages_business_verification_cq_targetOnly: '目標端獨有',
-  packages_business_verification_cq_bothEmpty: '兩端均無資料',
+  packages_business_verification_cq_bothEmpty: '兩端查詢均傳回 0 列',
   packages_business_verification_cq_duration: '耗時（毫秒）',
   packages_business_verification_cq_rows: '傳回列數',
   packages_business_verification_cq_status: '執行狀態',

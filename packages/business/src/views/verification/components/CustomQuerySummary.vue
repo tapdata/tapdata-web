@@ -1,5 +1,34 @@
 <script setup lang="ts">
-defineProps<{ stats: any; details?: any[] }>()
+import { computed } from 'vue'
+interface MatchedField {
+  sourceField: string
+  targetField: string
+  sourceValue: unknown
+  targetValue: unknown
+  withinTolerance: boolean
+}
+interface MatchedRow {
+  resultKey: Record<string, unknown>
+  fields?: MatchedField[] | null
+}
+const props = defineProps<{ stats: any; details?: any[] }>()
+const sampleFields = computed(() =>
+  ((props.stats.matchedSamples || []) as MatchedRow[]).flatMap(
+    (sample, index) =>
+      (sample.fields || []).map((field) => ({
+        ...field,
+        resultKey: sample.resultKey,
+        sampleNumber: index + 1,
+      })),
+  ),
+)
+function displayValue(value: unknown) {
+  return value === null
+    ? 'NULL'
+    : typeof value === 'string'
+      ? value
+      : (JSON.stringify(value) ?? '—')
+}
 const states: Record<string, string> = {
   success: 'success',
   pending: 'pending',
@@ -14,7 +43,7 @@ function display(
 ) {
   if (!record) return '—'
   const value = field ? record[field] : record
-  return value === null ? 'NULL' : (JSON.stringify(value) ?? '—')
+  return displayValue(value)
 }
 </script>
 
@@ -28,7 +57,10 @@ function display(
       ]"
       border
     >
-      <el-table-column prop="label" />
+      <el-table-column
+        prop="label"
+        :label="$t('packages_business_verification_cq_connection')"
+      />
       <el-table-column :label="$t('packages_business_verification_cq_status')"
         ><template #default="{ row }">{{
           $t(
@@ -79,6 +111,72 @@ function display(
         >{{ stats.differentFields }}</el-descriptions-item
       >
     </el-descriptions>
+    <template v-if="stats.status === 'done' && stats.matchedSamples?.length">
+      <h4 class="my-3">
+        {{ $t('packages_business_verification_cq_samples') }}
+      </h4>
+      <p class="my-2">
+        {{
+          $t('packages_business_verification_cq_sampleCount', {
+            total: stats.row_passed,
+            shown: stats.matchedSamples.length,
+          })
+        }}
+      </p>
+      <el-table :data="sampleFields" border max-height="480">
+        <el-table-column
+          prop="sampleNumber"
+          :label="$t('packages_business_verification_cq_sampleRow')"
+          width="90"
+        />
+        <el-table-column
+          :label="$t('packages_business_verification_cq_resultKey')"
+        >
+          <template #default="{ row }">{{
+            displayValue(row.resultKey)
+          }}</template>
+        </el-table-column>
+        <el-table-column :label="$t('packages_business_verification_cq_field')">
+          <template #default="{ row }"
+            >{{ row.sourceField }} / {{ row.targetField }}</template
+          >
+        </el-table-column>
+        <el-table-column
+          :label="$t('packages_business_verification_cq_sourceValue')"
+        >
+          <template #default="{ row }">{{
+            displayValue(row.sourceValue)
+          }}</template>
+        </el-table-column>
+        <el-table-column
+          :label="$t('packages_business_verification_cq_targetValue')"
+        >
+          <template #default="{ row }">{{
+            displayValue(row.targetValue)
+          }}</template>
+        </el-table-column>
+        <el-table-column
+          :label="$t('packages_business_verification_cq_compareResult')"
+        >
+          <template #default="{ row }">{{
+            $t(
+              row.withinTolerance
+                ? 'packages_business_verification_cq_withinTolerance'
+                : 'packages_business_verification_cq_exactMatch',
+            )
+          }}</template>
+        </el-table-column>
+      </el-table>
+    </template>
+    <el-alert
+      v-else-if="
+        stats.status === 'done' && stats.row_passed > 0 && !stats.matchedSamples
+      "
+      class="my-2"
+      type="info"
+      :closable="false"
+      :title="$t('packages_business_verification_cq_samplesUnavailable')"
+    />
     <p class="my-2">
       {{ $t('packages_business_verification_cq_ignored') }}:
       {{

@@ -1,6 +1,29 @@
 export default {
+  packages_business_verification_cq_connection: 'Connection',
+  packages_business_verification_cq_helpMatch:
+    'Filter documents; the filter operators below belong inside $match. Copy the complete array into the query editor.',
+  packages_business_verification_cq_helpGroup:
+    'Group by category and sum amount. Replace field names with your collection fields.',
+  packages_business_verification_cq_helpProject:
+    'Select fields and exclude _id.',
+  packages_business_verification_cq_helpSort: 'Sort price in ascending order.',
+  packages_business_verification_cq_helpUnwind:
+    'Expand each items array element into a separate document.',
+  packages_business_verification_cq_helpCount:
+    'Count documents in the selected collection.',
+  packages_business_verification_cq_samplesUnavailable:
+    'This historical run has no saved result samples. Run the verification again to see samples.',
+  packages_business_verification_cq_exactMatch: 'Exact match',
+  packages_business_verification_cq_withinTolerance: 'Within tolerance',
+  packages_business_verification_cq_sampleRow: 'Sample row',
+  packages_business_verification_cq_sampleCount:
+    'This run matched {total} rows. Showing {shown} matched result rows (up to 1% of the default row limit, rounded up), paired by result key.',
+  packages_business_verification_cq_samples: 'Results from this comparison',
+  packages_business_verification_cq_compareResult: 'Comparison result',
+  packages_business_verification_cq_mongoHelp:
+    'Use a read-only JSON pipeline array. The collection selected above is used for execution. Shell commands such as db.collection.find(...) and JavaScript are not supported. Put filter conditions from the help dialog inside a $match stage, for example: {pipeline}. This example does not limit the number of rows compared.',
   packages_business_verification_cq_collection: 'Collection',
-  packages_business_verification_cq_pipeline: 'Read-only Mongo pipeline (JSON)',
+  packages_business_verification_cq_pipeline: 'MongoDB query (JSON pipeline)',
   packages_business_verification_cq_sql: 'Read-only SQL',
   packages_business_verification_cq_timezone:
     'Query timezone (blank uses connection settings)',
@@ -38,7 +61,7 @@ export default {
   packages_business_verification_cq_matched: 'Matching rows',
   packages_business_verification_cq_sourceOnly: 'Source only',
   packages_business_verification_cq_targetOnly: 'Target only',
-  packages_business_verification_cq_bothEmpty: 'Both queries returned no data',
+  packages_business_verification_cq_bothEmpty: 'Both queries returned 0 rows',
   packages_business_verification_cq_duration: 'Duration (ms)',
   packages_business_verification_cq_rows: 'Returned rows',
   packages_business_verification_cq_status: 'Execution status',

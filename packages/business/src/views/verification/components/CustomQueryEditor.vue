@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { testInspectQuery } from '@tap/api/src/core/inspects'
 import { SqlEditor } from '@tap/form/src/components/sql-editor'
-import { onBeforeUnmount, reactive, watch } from 'vue'
+import { onBeforeUnmount, reactive, ref, watch } from 'vue'
+import MqlHelpDialog from '../../../components/MqlHelpDialog.vue'
 import {
   autoMappings,
   defaultQueryConfig,
-  type QueryMapping,
   type QueryItem,
+  type QueryMapping,
 } from './customQuery'
 const props = defineProps<{ item: QueryItem }>()
+const helpVisible = ref(false)
 const sides = ['source', 'target'] as const
 const busy = reactive({ source: false, target: false })
 const errors = reactive({ source: '', target: '' })
@@ -132,6 +134,7 @@ async function test(side: 'source' | 'target') {
 </script>
 
 <template>
+  <MqlHelpDialog v-model="helpVisible" pipeline />
   <div class="grid grid-cols-2 gap-4 mt-3">
     <div v-for="side in sides" :key="side" class="min-w-0">
       <el-form-item
@@ -151,6 +154,22 @@ async function test(side: 'source' | 'target') {
       >
         <SqlEditor v-model:value="item[side].customQuery" />
       </el-form-item>
+      <div v-if="item[side].queryKind === 'mongoPipeline'" class="mb-3">
+        <el-alert
+          type="info"
+          :closable="false"
+          :title="
+            $t('packages_business_verification_cq_mongoHelp', {
+              pipeline:
+                '[{&quot;$match&quot;: {&quot;price&quot;: {&quot;$eq&quot;: 10}}}]',
+            })
+          "
+        />
+        <el-button text @click="helpVisible = true">
+          <el-icon class="mr-1"><i-lucide-circle-help /></el-icon>
+          {{ $t('public_button_help') }}
+        </el-button>
+      </div>
       <el-form-item :label="$t('packages_business_verification_cq_timezone')">
         <el-input v-model="item[side].queryTimezone" />
       </el-form-item>
