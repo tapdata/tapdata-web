@@ -1171,4 +1171,8 @@ export default {
   packages_dag_data_capture_event_id: '事件ID',
   packages_dag_data_capture_original_data: '原始数据',
   packages_dag_locate_selected_node: '滚动至选中节点',
+  packages_dag_field_processor_batch_mask: '屏蔽已选字段（{count} 个）',
+  packages_dag_field_processor_batch_restore: '恢复已选字段（{count} 个）',
+  packages_dag_field_processor_batch_restore_warning:
+    '恢复这 {count} 个字段将清除它们的自定义名称和屏蔽设置。',
 }
