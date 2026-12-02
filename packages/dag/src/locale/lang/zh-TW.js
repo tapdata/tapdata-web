@@ -1154,6 +1154,10 @@ export default {
   packages_dag_data_capture_event_id: '事件ID',
   packages_dag_data_capture_original_data: '原始數據',
   packages_dag_locate_selected_node: '捲動至選取節點',
+  packages_dag_field_processor_batch_mask: '屏蔽已選字段（{count} 個）',
+  packages_dag_field_processor_batch_restore: '恢復已選字段（{count} 個）',
+  packages_dag_field_processor_batch_restore_warning:
+    '恢復這 {count} 個字段將清除它們的自訂名稱和屏蔽設定。',
   packages_dag_task_throttle_estimated_data_rate: '估算同步資料速率 (MB/s)',
   packages_dag_task_throttle_estimated_data_rate_tip:
     '依統一 event-v1 口徑持續估算任務位元組速率（全量取同批首筆事件估算位元組乘批筆數；增量依表 × DML 類型樣本均值估算）。支援區分樣本積累中、缺測與歷史計量口徑。',
