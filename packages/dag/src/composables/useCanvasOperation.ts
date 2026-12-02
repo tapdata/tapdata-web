@@ -60,6 +60,21 @@ import {
 } from '../util'
 import { useFormScope } from './useFormScope'
 
+export function mergeDefaultNodeConfig(
+  nodeConfig: Record<string, any> | undefined,
+  defaultNodeConfig: Record<string, any> | undefined,
+) {
+  const mergedNodeConfig = { ...defaultNodeConfig }
+  if (nodeConfig) {
+    for (const [key, value] of Object.entries(nodeConfig)) {
+      if (value !== undefined) {
+        mergedNodeConfig[key] = value
+      }
+    }
+  }
+  return mergedNodeConfig
+}
+
 export function useCanvasOperation() {
   const X_OFFSET = 100
   const NODE_WIDTH = 244
@@ -605,8 +620,10 @@ export function useCanvasOperation() {
           },
           {},
         )
-        Object.assign(nodeConfig, formValues.nodeConfig)
-        node.nodeConfig = nodeConfig
+        node.nodeConfig = mergeDefaultNodeConfig(
+          nodeConfig,
+          formValues.nodeConfig,
+        )
       }
     }
     dataflowStore.addNode(node)

@@ -172,6 +172,34 @@ export const validateBySchema = (schema, values, scope, basePath) => {
   })
 }
 
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.prototype.toString.call(value) === '[object Object]'
+  )
+}
+
+function mergeDefinedValues(base: any, override: any) {
+  if (!isPlainObject(base)) {
+    return override !== undefined ? override : base
+  }
+  const result: Record<string, any> = { ...base }
+  if (!isPlainObject(override)) {
+    return result
+  }
+  for (const [key, val] of Object.entries(override)) {
+    if (val === undefined) continue
+    if (isPlainObject(val) && isPlainObject(result[key])) {
+      result[key] = mergeDefinedValues(result[key], val)
+    } else {
+      result[key] = val
+    }
+  }
+  return result
+}
+
 /**
  * 获取schema默认值
  * @param schema
@@ -187,8 +215,12 @@ export const getInitialValuesInBySchema = (schema, scope, path) => {
     console.log('error', error) // eslint-disable-line
   }
   const initialValue = form.getInitialValuesIn(path)
+  const currentValue = form.getValuesIn(path)
   form.onUnmount() // 触发卸载
-  return { ...initialValue }
+  return mergeDefinedValues(
+    isPlainObject(initialValue) ? initialValue : {},
+    currentValue,
+  )
 }
 
 export const validateCron = (value) => {
