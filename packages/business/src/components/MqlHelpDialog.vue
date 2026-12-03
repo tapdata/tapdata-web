@@ -5,6 +5,9 @@ import { computed, ref } from 'vue'
 
 defineOptions({ name: 'MqlHelpDialog' })
 
+const props = defineProps<{ pipeline?: boolean }>()
+const visible = defineModel<boolean>({ default: false })
+
 const { t } = useI18n()
 
 const keyword = ref('')
@@ -223,10 +226,52 @@ const groups = ref<Group[]>([
   },
 ])
 
+const pipelineGroups = computed<Group[]>(() => [
+  {
+    key: 'pipeline',
+    title: t('packages_business_verification_cq_pipeline'),
+    items: [
+      {
+        name: '$match',
+        descKey: 'packages_business_verification_cq_helpMatch',
+        example: '[{"$match":{"price":{"$gt":10}}}]',
+      },
+      {
+        name: '$group',
+        descKey: 'packages_business_verification_cq_helpGroup',
+        example: '[{"$group":{"_id":"$category","total":{"$sum":"$amount"}}}]',
+      },
+      {
+        name: '$project',
+        descKey: 'packages_business_verification_cq_helpProject',
+        example: '[{"$project":{"_id":0,"category":1,"amount":1}}]',
+      },
+      {
+        name: '$sort',
+        descKey: 'packages_business_verification_cq_helpSort',
+        example: '[{"$sort":{"price":1}}]',
+      },
+      {
+        name: '$unwind',
+        descKey: 'packages_business_verification_cq_helpUnwind',
+        example: '[{"$unwind":"$items"}]',
+      },
+      {
+        name: '$count',
+        descKey: 'packages_business_verification_cq_helpCount',
+        example: '[{"$count":"total"}]',
+      },
+    ],
+  },
+])
+
 const filteredGroups = computed(() => {
   const k = keyword.value.trim().toLowerCase()
-  if (!k) return groups.value
-  return groups.value
+  const available = props.pipeline
+    ? [...pipelineGroups.value, ...groups.value]
+    : groups.value
+  if (!k) return available
+  return available
     .map((g) => ({
       ...g,
       items: g.items.filter((op) =>
@@ -259,11 +304,16 @@ defineExpose({ open, close })
 
 <template>
   <ElDialog
+    v-model="visible"
     append-to-body
     :close-on-click-modal="false"
     width="45vw"
     top="6vh"
-    :title="$t('package_business_mongodb_query_operators')"
+    :title="
+      pipeline
+        ? $t('packages_business_verification_cq_pipeline')
+        : $t('package_business_mongodb_query_operators')
+    "
     class="px-0"
     header-class="px-6"
   >
