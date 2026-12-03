@@ -15,6 +15,8 @@ export default {
     'Some matched samples were omitted because of the result size limit. Field values are not truncated; all query results are still compared.',
   packages_business_verification_cq_samplesUnavailable:
     'This historical run has no saved result samples. Run the verification again to see samples.',
+  packages_business_verification_cq_samplesEmpty:
+    'There are no matched samples to display for this run.',
   packages_business_verification_cq_exactMatch: 'Exact match',
   packages_business_verification_cq_withinTolerance: 'Within tolerance',
   packages_business_verification_cq_sampleRow: 'Sample row',

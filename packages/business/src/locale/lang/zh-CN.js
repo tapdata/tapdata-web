@@ -13,6 +13,8 @@ export default {
     '部分一致样例因结果大小限制被省略。字段值未截断，全部查询结果仍参与校验。',
   packages_business_verification_cq_samplesUnavailable:
     '该历史校验未保存结果样例，重新执行校验后可查看。',
+  packages_business_verification_cq_samplesEmpty:
+    '本次校验没有可显示的一致样例。',
   packages_business_verification_cq_exactMatch: '精确一致',
   packages_business_verification_cq_withinTolerance: '容差内一致',
   packages_business_verification_cq_sampleRow: '样例行',

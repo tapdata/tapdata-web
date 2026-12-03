@@ -13,6 +13,8 @@ export default {
     '部分一致樣例因結果大小限制被省略。欄位值未截斷，全部查詢結果仍參與校驗。',
   packages_business_verification_cq_samplesUnavailable:
     '該歷史校驗未儲存結果範例，重新執行校驗後可查看。',
+  packages_business_verification_cq_samplesEmpty:
+    '本次校驗沒有可顯示的一致範例。',
   packages_business_verification_cq_exactMatch: '精確一致',
   packages_business_verification_cq_withinTolerance: '容差內一致',
   packages_business_verification_cq_sampleRow: '範例列',

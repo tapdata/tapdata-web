@@ -133,11 +133,11 @@ export function autoMappings(item: QueryItem): QueryMapping[] {
     (s) => {
       const target = targets.find((t) => name(s.name) === name(t.name))?.name
       if (target) used.add(target)
-      return { source: s.name, target, role: target ? 'compare' : 'ignore' }
+      return { source: s.name, target, role: 'compare' }
     },
   )
   for (const t of targets)
-    if (!used.has(t.name)) result.push({ target: t.name, role: 'ignore' })
+    if (!used.has(t.name)) result.push({ target: t.name, role: 'compare' })
   return result
 }
 

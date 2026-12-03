@@ -23,11 +23,10 @@ const sampleFields = computed(() =>
   ),
 )
 function displayValue(value: unknown) {
-  return value === null
-    ? 'NULL'
-    : typeof value === 'string'
-      ? value
-      : (JSON.stringify(value) ?? '—')
+  return value === null ? 'NULL' : (JSON.stringify(value) ?? '—')
+}
+function displaySampleValue(value: unknown) {
+  return typeof value === 'string' ? value : displayValue(value)
 }
 const states: Record<string, string> = {
   success: 'success',
@@ -145,14 +144,14 @@ function display(
           :label="$t('packages_business_verification_cq_sourceValue')"
         >
           <template #default="{ row }">{{
-            displayValue(row.sourceValue)
+            displaySampleValue(row.sourceValue)
           }}</template>
         </el-table-column>
         <el-table-column
           :label="$t('packages_business_verification_cq_targetValue')"
         >
           <template #default="{ row }">{{
-            displayValue(row.targetValue)
+            displaySampleValue(row.targetValue)
           }}</template>
         </el-table-column>
         <el-table-column
@@ -170,12 +169,20 @@ function display(
     </template>
     <el-alert
       v-else-if="
-        stats.status === 'done' && stats.row_passed > 0 && !stats.matchedSamples
+        stats.status === 'done' &&
+        stats.row_passed > 0 &&
+        !stats.matchedSamplesOmitted
       "
       class="my-2"
       type="info"
       :closable="false"
-      :title="$t('packages_business_verification_cq_samplesUnavailable')"
+      :title="
+        $t(
+          stats.matchedSamples
+            ? 'packages_business_verification_cq_samplesEmpty'
+            : 'packages_business_verification_cq_samplesUnavailable',
+        )
+      "
     />
     <el-alert
       v-if="stats.status === 'done' && stats.matchedSamplesOmitted"
