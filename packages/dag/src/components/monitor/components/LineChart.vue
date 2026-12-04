@@ -225,16 +225,17 @@ export default {
               if (!index) {
                 result += dayjs(Number(axisValue)).format('YYYY-MM-DD HH:mm:ss')
               }
-              let val = (canScale && data < 0 ? 0 : data) || 0
+              let val = '-'
               if (![null, undefined].includes(data)) {
+                const rawVal = (canScale && data < 0 ? 0 : data) || 0
                 if (this.timeValue) {
-                  val = calcTimeUnit(val, 2, {
+                  val = calcTimeUnit(rawVal, 2, {
                     digits: 2,
                   })
                 } else if (this.labelUnitType) {
-                  val = calcUnit(val, this.labelUnitType)
+                  val = calcUnit(rawVal, this.labelUnitType)
                 } else {
-                  val = val.toLocaleString('zh', {
+                  val = rawVal.toLocaleString('zh', {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                   })
@@ -340,31 +341,35 @@ export default {
     },
     getSeriesItem(data = [], index = 0, name = '', markLine) {
       let myData = data
+      const validNums = myData.filter(
+        (t) => typeof t === 'number' && Number.isFinite(t),
+      )
 
       // 最大值
-      const max = Math.max(...myData)
+      const max = validNums.length ? Math.max(...validNums) : 0
       if (!this.max || max > this.max) {
         this.max = max
       }
 
       // 最小值
-      const min = Math.min(...myData)
+      const min = validNums.length ? Math.min(...validNums) : 0
       if (!this.min || min < this.min) {
         this.min = min
       }
 
       // 非零的最小值
-      const minNotZero = Math.min(...myData.filter((t) => !!t))
+      const nonZeroNums = validNums.filter((t) => !!t)
+      const minNotZero = nonZeroNums.length ? Math.min(...nonZeroNums) : 0
       if (!this.minNotZero || minNotZero < this.minNotZero) {
         this.minNotZero = minNotZero
       }
 
-      if (this.canScale) {
-        // 0改成负数，按照比例计算
+      if (this.canScale && this.minNotZero > 0) {
+        // 仅将有效 0 改为负偏移以优化大跨度坐标展示，null/undefined 必须保留为缺测断点
         const { max, minNotZero } = this
         myData = myData.map((el) => {
-          el = el ? el : 0 - Math.ceil(max / minNotZero / 100)
-          return el
+          if (el === null || el === undefined) return el
+          return el ? el : 0 - Math.ceil(max / minNotZero / 100)
         })
       }
 
