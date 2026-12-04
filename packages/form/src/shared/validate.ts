@@ -2,6 +2,8 @@ import { createForm } from '@formily/core'
 import { Schema } from '@formily/json-schema'
 import { isStr } from '@formily/shared'
 import cronParse from 'cron-parser'
+import cloneDeep from 'lodash/cloneDeep'
+import isEqual from 'lodash/isEqual'
 
 function recursiveField(form, schema, scope, basePath, name) {
   // 校验的特殊处理：1.x-reactions作为异步请求时；2.去掉默认值
@@ -205,10 +207,25 @@ function mergeDefinedValues(base: any, override: any) {
  * @param schema
  * @param scope
  * @param path
+ * @param existingValues Values at path to use when evaluating defaults
  * @returns {any}
  */
-export const getInitialValuesInBySchema = (schema, scope, path) => {
-  const form = createForm()
+export const getInitialValuesInBySchema = (
+  schema,
+  scope,
+  path?: string,
+  existingValues?: Record<string, unknown>,
+) => {
+  const entries = Object.entries(existingValues ?? {}).filter(
+    ([, value]) => value !== undefined,
+  )
+  const values = entries.length
+    ? cloneDeep(Object.fromEntries(entries))
+    : undefined
+  const form = createForm(!path && values ? { values } : undefined)
+  if (path && values) {
+    form.setValuesIn(path, values)
+  }
   try {
     makeField(form, schema, scope)
   } catch (error) {
@@ -217,10 +234,15 @@ export const getInitialValuesInBySchema = (schema, scope, path) => {
   const initialValue = form.getInitialValuesIn(path)
   const currentValue = form.getValuesIn(path)
   form.onUnmount() // 触发卸载
-  return mergeDefinedValues(
-    isPlainObject(initialValue) ? initialValue : {},
-    currentValue,
+  const defaults = isPlainObject(initialValue) ? initialValue : {}
+  // A reaction can overwrite an existing value. Other computed values may
+  // depend on that overwrite, so fall back to static defaults in that case.
+  const hasConflictingReaction = entries.some(
+    ([key, value]) => !isEqual(currentValue?.[key], value),
   )
+  return hasConflictingReaction
+    ? { ...defaults }
+    : mergeDefinedValues(defaults, currentValue)
 }
 
 export const validateCron = (value) => {

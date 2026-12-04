@@ -165,3 +165,32 @@ test('getInitialValuesInBySchema computes MongoDB <6 defaults without enabling p
   assert.equal(result.enableFillingModifiedData, true)
   assert.notEqual(result.preImage, true)
 })
+
+test('getInitialValuesInBySchema evaluates missing defaults with the existing field values', () => {
+  const result = getInitialValuesInBySchema(
+    {
+      properties: {
+        nodeConfig: {
+          type: 'object',
+          properties: {
+            mode: { type: 'string', default: 'standard' },
+            batchSize: {
+              type: 'number',
+              'x-reactions': {
+                dependencies: ['.mode'],
+                fulfill: {
+                  state: { value: '{{$deps[0] === "custom" ? 500 : 100}}' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    {},
+    'nodeConfig',
+    { mode: 'custom' },
+  )
+
+  assert.equal(result.batchSize, 500)
+})
