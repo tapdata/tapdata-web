@@ -6,6 +6,7 @@ import { computed, inject, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import { SettingList } from '@/router/menu'
+import { canAccessSettingMenu } from '@/utils/webhook-alerts'
 import Wrapper from './Wrapper.vue'
 
 const store = useStore()
@@ -51,8 +52,7 @@ const settingList = computed(() => {
       (item) =>
         !item.hidden &&
         isMenuEnabled.value(item.key) &&
-        (item.key !== 'alarmSetting' ||
-          hasPermissionByCode?.('v2_alarm_settings_menu')),
+        canAccessSettingMenu(item.key, hasPermissionByCode),
     ),
   )
 })
