@@ -1154,4 +1154,8 @@ export default {
   packages_dag_data_capture_event_id: '事件ID',
   packages_dag_data_capture_original_data: '原始數據',
   packages_dag_locate_selected_node: '捲動至選取節點',
+  packages_dag_field_processor_batch_mask: '屏蔽已選字段（{count} 個）',
+  packages_dag_field_processor_batch_restore: '恢復已選字段（{count} 個）',
+  packages_dag_field_processor_batch_restore_warning:
+    '恢復這 {count} 個字段將清除它們的自訂名稱和屏蔽設定。',
 }

@@ -1347,4 +1347,9 @@ export default {
   packages_dag_data_capture_event_id: 'Event ID',
   packages_dag_data_capture_original_data: 'Original Data',
   packages_dag_locate_selected_node: 'Locate Selected Node',
+  packages_dag_field_processor_batch_mask: 'Mask selected fields ({count})',
+  packages_dag_field_processor_batch_restore:
+    'Restore selected fields ({count})',
+  packages_dag_field_processor_batch_restore_warning:
+    'Restoring these fields ({count}) will clear their custom names and visibility settings.',
 }

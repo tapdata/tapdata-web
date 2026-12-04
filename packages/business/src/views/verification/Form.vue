@@ -6,21 +6,29 @@ import {
   patchInspect,
   postInspect,
 } from '@tap/api/src/core/inspects'
+import {
+  fetchInspectReceiverPreview,
+  type AlarmReceiver,
+  type AlarmReceiverPreviewEmail,
+} from '@tap/api/src/core/alarm'
 import { getTaskById } from '@tap/api/src/core/task'
 import { useRequest } from '@tap/api/src/request'
 import { Modal } from '@tap/component/src/modal'
 import { useI18n } from '@tap/i18n'
 import SystemAlarmDependencyNotice from '../../components/SystemAlarmDependencyNotice.vue'
+import AlarmReceiverSelector from '../../components/AlarmReceiverSelector.vue'
 import { useSystemAlarmStatus } from '../../composables/useSystemAlarmStatus'
 import Time from '@tap/shared/src/time.js'
 import { cloneDeep } from 'lodash-es'
 import {
   computed,
+  onBeforeUnmount,
   onMounted,
   provide,
   reactive,
   ref,
   useTemplateRef,
+  watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -28,6 +36,13 @@ import PageContainer from '../../components/PageContainer.vue'
 import ConditionBox from './components/ConditionBox.vue'
 import { TABLE_PARAMS } from './components/const.js'
 import { inspectMethod as inspectMethodMap } from './const.js'
+import {
+  formatInspectReceiverPreviewSource,
+  initialInspectAlarm,
+  inspectReceiverPreviewEmailCount,
+  inspectReceiverPreviewRequest,
+  shouldResetInspectReceivers,
+} from './alarm-receivers'
 
 import type { SelectV2Instance } from 'element-plus'
 
@@ -71,6 +86,8 @@ interface FormData {
   inconsistentNotifys: string[]
   checkTableThreadNum: number
   alarmSettings: AlarmSetting[]
+  alarmReceivers: AlarmReceiver[] | null
+  emailReceivers?: string[] | null
   ignoreTimePrecision?: boolean
   treatEmptyStringAsNull?: boolean
 }
@@ -88,7 +105,7 @@ interface Task {
 
 const router = useRouter()
 const route = useRoute()
-const { t } = useI18n()
+const { locale, t } = useI18n()
 useSystemAlarmStatus(
   () => (route.params.id ? String(route.params.id) : undefined),
   'inspect',
@@ -218,6 +235,32 @@ const form = reactive({
       },
     },
   ],
+  // null means system default; [] is an explicit custom selection with no receivers.
+  alarmReceivers: null as AlarmReceiver[] | null,
+  emailReceivers: null as string[] | null,
+})
+
+const alarmReceiverMode = computed({
+  get: () => (form.alarmReceivers === null ? 'SYSTEM_DEFAULT' : 'CUSTOM'),
+  set: (mode: 'SYSTEM_DEFAULT' | 'CUSTOM') => {
+    if (mode === 'SYSTEM_DEFAULT') {
+      alarmReceiverInvalid.value = false
+      resetInspectReceivers.value = Boolean(form.id)
+      form.alarmReceivers = null
+      form.emailReceivers = null
+    } else if (form.alarmReceivers === null) {
+      resetInspectReceivers.value = false
+      form.alarmReceivers = []
+      form.emailReceivers = []
+    }
+  },
+})
+const customAlarmReceivers = computed({
+  get: () => form.alarmReceivers || [],
+  set: (receivers: AlarmReceiver[]) => {
+    form.alarmReceivers = receivers
+    form.emailReceivers = null
+  },
 })
 
 const requiredValidator = (msg: string, check?: () => boolean) => {
@@ -294,10 +337,83 @@ const taskOptionCache = ref(null)
 const baseForm = ref(null)
 const conditionBox = ref(null)
 const activePanel = ref('condition')
+const alarmReceiverInvalid = ref(false)
+const resetInspectReceivers = ref(false)
+const receiverPreviewCount = ref<number | null>(null)
+const receiverPreviewEmails = ref<AlarmReceiverPreviewEmail[]>([])
+const receiverPreviewDetailsOpen = ref(false)
+const receiverPreviewFailed = ref(false)
+const receiverPreviewRestricted = ref(false)
+const receiverPreviewStale = ref(false)
+const receiverPreviewReady = ref(false)
+const receiverPreviewRows = computed(() => {
+  const formatter = new Intl.ListFormat(locale.value)
+  return receiverPreviewEmails.value.map(({ email, sources }) => ({
+    email,
+    sourceLabel: formatter.format(
+      (sources ?? []).map((source) =>
+        formatInspectReceiverPreviewSource(source, t),
+      ),
+    ),
+  }))
+})
+let receiverPreviewTimer: ReturnType<typeof setTimeout> | undefined
+let receiverPreviewVersion = 0
+
+const loadReceiverPreview = async () => {
+  const version = ++receiverPreviewVersion
+  receiverPreviewFailed.value = false
+  receiverPreviewRestricted.value = false
+  try {
+    const preview = await fetchInspectReceiverPreview(
+      inspectReceiverPreviewRequest(form),
+    )
+    if (version !== receiverPreviewVersion) return
+    receiverPreviewCount.value = inspectReceiverPreviewEmailCount(preview)
+    receiverPreviewEmails.value = Array.isArray(preview?.emails)
+      ? preview.emails
+      : []
+    receiverPreviewFailed.value = false
+    receiverPreviewStale.value = false
+  } catch (error) {
+    if (version !== receiverPreviewVersion) return
+    const code =
+      (error as any)?.response?.data?.code ||
+      (error as any)?.response?.data?.errorCode ||
+      (error as any)?.code
+    receiverPreviewRestricted.value = code === 'insufficient.permissions'
+    if (!receiverPreviewRestricted.value) console.error(error)
+    receiverPreviewCount.value = null
+    receiverPreviewEmails.value = []
+    receiverPreviewFailed.value = true
+    receiverPreviewStale.value = false
+  }
+}
+
+watch(
+  () => [form.id, form.flowId, form.alarmReceivers, form.emailReceivers],
+  () => {
+    if (!receiverPreviewReady.value) return
+    // Invalidate an in-flight request immediately; its response must not win during debounce.
+    receiverPreviewVersion += 1
+    receiverPreviewStale.value = true
+    if (receiverPreviewTimer) clearTimeout(receiverPreviewTimer)
+    receiverPreviewTimer = setTimeout(() => {
+      loadReceiverPreview()
+    }, 300)
+  },
+  { deep: true, immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (receiverPreviewTimer) clearTimeout(receiverPreviewTimer)
+  receiverPreviewVersion += 1
+})
 
 const saveDisabled = computed(() => {
   return (
     errorMessageLevel.value === 'error' ||
+    (alarmReceiverMode.value === 'CUSTOM' && alarmReceiverInvalid.value) ||
     autoAddTableLoading.value ||
     loading.value
   )
@@ -316,7 +432,13 @@ onMounted(() => {
 
   const id = route.params.id
   if (id) {
-    getData(id)
+    getData(id).finally(() => {
+      receiverPreviewReady.value = true
+      loadReceiverPreview()
+    })
+  } else {
+    receiverPreviewReady.value = true
+    loadReceiverPreview()
   }
 })
 
@@ -347,7 +469,7 @@ const getData = async (id: string) => {
     if (data) {
       if (form.taskMode === 'pipeline' && data.flowId) {
         taskName.value = data.taskDto.name
-        applyTask(data.taskDto)
+        applyTask(data.taskDto, undefined, false)
       }
 
       data.tasks = data.tasks.map((t) => {
@@ -406,8 +528,14 @@ const getFlowStages = async (id: string, cb?: () => void) => {
   }
 }
 
-const applyTask = (task: any, cb?: () => void) => {
+const applyTask = (task: any, cb?: () => void, inheritReceivers = true) => {
   isDbClone.value = task.syncType === 'migrate'
+  if (inheritReceivers && !form.id && form.taskMode === 'pipeline') {
+    const alarm = initialInspectAlarm(task)
+    resetInspectReceivers.value = false
+    form.alarmReceivers = cloneDeep(alarm.alarmReceivers)
+    form.emailReceivers = alarm.emailReceivers
+  }
   const dagEdges = task.dag?.edges || []
   const nodes = task.dag?.nodes || []
 
@@ -546,6 +674,7 @@ const save = async (saveOnly = false) => {
               modeType,
               sortFields,
               fieldMappingText,
+              customQueryConfig,
             }) => {
               if (modeType === 'all') {
                 source.columns = null
@@ -585,6 +714,9 @@ const save = async (saveOnly = false) => {
 
               return {
                 taskId,
+                customQueryConfig: customQueryConfig
+                  ? { ...customQueryConfig, detailLimit: form.limit.keep }
+                  : undefined,
                 source: newSource,
                 target: newTarget,
                 fullMatch,
@@ -623,6 +755,12 @@ const save = async (saveOnly = false) => {
           byFirstCheckId: '',
           browserTimezoneOffset: new Date().getTimezoneOffset(),
           alarmSettings,
+          alarmReceivers: form.alarmReceivers,
+          useSystemDefaultReceivers: shouldResetInspectReceivers(
+            Boolean(form.id),
+            resetInspectReceivers.value,
+            form.alarmReceivers,
+          ),
         }),
       )
       ElMessage.success(t('public_message_save_ok'))
@@ -1117,6 +1255,111 @@ provide('ConnectorMap', ConnectorMap)
           </ElFormItem>
 
           <ElFormItem
+            class="form-item"
+            :label="`${$t('packages_business_verification_form_alarm_receivers')}`"
+          >
+            <div class="flex flex-column gap-3">
+              <ElRadioGroup v-model="alarmReceiverMode">
+                <ElRadio value="SYSTEM_DEFAULT">
+                  {{
+                    $t(
+                      'packages_business_verification_form_alarm_receivers_system',
+                    )
+                  }}
+                </ElRadio>
+                <ElRadio value="CUSTOM">
+                  {{
+                    $t(
+                      'packages_business_verification_form_alarm_receivers_custom',
+                    )
+                  }}
+                </ElRadio>
+              </ElRadioGroup>
+              <AlarmReceiverSelector
+                v-if="alarmReceiverMode === 'CUSTOM'"
+                v-model="customAlarmReceivers"
+                :task-name="taskName"
+                inspect-scope
+                @invalid-change="alarmReceiverInvalid = $event"
+              />
+              <div
+                v-if="receiverPreviewCount !== null && !receiverPreviewStale"
+                class="flex align-center gap-2 fs-7"
+              >
+                {{
+                  $t('packages_dag_alarm_receiver_preview', {
+                    count: receiverPreviewCount,
+                  })
+                }}
+                <ElButton
+                  v-if="receiverPreviewEmails.length"
+                  text
+                  type="primary"
+                  @click="
+                    receiverPreviewDetailsOpen = !receiverPreviewDetailsOpen
+                  "
+                >
+                  {{
+                    $t(
+                      receiverPreviewDetailsOpen
+                        ? 'packages_dag_alarm_receiver_preview_hide'
+                        : 'packages_dag_alarm_receiver_preview_detail',
+                    )
+                  }}
+                </ElButton>
+              </div>
+              <ul
+                v-if="
+                  receiverPreviewDetailsOpen &&
+                  !receiverPreviewStale &&
+                  receiverPreviewEmails.length
+                "
+                class="inspect-receiver-preview-list"
+              >
+                <li
+                  v-for="item in receiverPreviewRows"
+                  :key="item.email"
+                  class="inspect-receiver-preview-item"
+                >
+                  <span
+                    class="inspect-receiver-preview-email"
+                    :title="item.email"
+                  >
+                    {{ item.email }}
+                  </span>
+                  <small
+                    v-if="item.sourceLabel"
+                    class="inspect-receiver-preview-source text-secondary"
+                    :title="item.sourceLabel"
+                  >
+                    {{ item.sourceLabel }}
+                  </small>
+                </li>
+              </ul>
+              <div
+                v-if="receiverPreviewFailed && !receiverPreviewStale"
+                class="flex align-center gap-2 fs-7"
+              >
+                <span>{{
+                  $t(
+                    receiverPreviewRestricted
+                      ? 'packages_business_verification_form_receiver_preview_restricted'
+                      : 'packages_dag_alarm_receiver_preview_failed',
+                  )
+                }}</span>
+                <ElButton
+                  v-if="!receiverPreviewRestricted"
+                  text
+                  type="primary"
+                  @click="loadReceiverPreview"
+                >
+                  {{ $t('public_button_retry') }}
+                </ElButton>
+              </div>
+            </div>
+          </ElFormItem>
+
+          <ElFormItem
             v-if="form.inspectMethod !== 'hash'"
             class="form-item"
             :label="`${$t('packages_business_verification_form_label_error_save_count')}`"
@@ -1128,7 +1371,10 @@ provide('ConnectorMap', ConnectorMap)
             </ElSelect>
           </ElFormItem>
 
-          <ElFormItem v-if="!isCountOrHash" class="form-item">
+          <ElFormItem
+            v-if="!isCountOrHash && form.inspectMethod !== 'custom_query'"
+            class="form-item"
+          >
             <template #label>
               <span class="align-middle mr-1">{{
                 $t('packages_business_ignoreTimePrecision')
@@ -1161,7 +1407,10 @@ provide('ConnectorMap', ConnectorMap)
             </div>
           </ElFormItem>
 
-          <ElFormItem v-if="!isCountOrHash" class="form-item">
+          <ElFormItem
+            v-if="!isCountOrHash && form.inspectMethod !== 'custom_query'"
+            class="form-item"
+          >
             <template #label>
               <span class="align-middle mr-1">{{
                 $t('packages_business_treatEmptyStringAsNull')
@@ -1299,6 +1548,41 @@ provide('ConnectorMap', ConnectorMap)
 </template>
 
 <style lang="scss" scoped>
+.inspect-receiver-preview-list {
+  max-height: 180px;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  list-style: none;
+  border-radius: 4px;
+  background: var(--el-fill-color-lighter);
+}
+
+.inspect-receiver-preview-item {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 12px;
+  padding: 2px 0;
+  line-height: 18px;
+}
+
+.inspect-receiver-preview-email,
+.inspect-receiver-preview-source {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspect-receiver-preview-email {
+  text-align: left;
+}
+
+.inspect-receiver-preview-source {
+  text-align: right;
+}
+
 .only-one.el-collapse {
   :deep(.el-collapse-item.is-active) {
     .el-collapse-item__wrap {

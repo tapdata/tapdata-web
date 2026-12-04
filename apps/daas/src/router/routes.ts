@@ -869,7 +869,7 @@ export const routes = [
       {
         path: '/operation-audit',
         name: 'operationAudit',
-        component: () => import('@/views/notification/UserNotification.vue'),
+        component: () => import('@/views/audit/AuditLog.vue'),
         meta: {
           title: 'page_title_operation_audit',
           hideTitle: true,
@@ -1002,6 +1002,12 @@ export const routes = [
         },
       },
     ],
+  },
+  /* ---------- 告警中心（菜单容器，默认进入通知记录）  ----------*/
+  {
+    path: '/alert-center',
+    name: 'alertCenter',
+    redirect: { name: 'notificationRecords' },
   },
   /* ---------- 通知模块（旧入口，重定向至 §4.1 新入口）  ----------*/
   {

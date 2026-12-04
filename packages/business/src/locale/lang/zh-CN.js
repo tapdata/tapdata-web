@@ -1,4 +1,122 @@
 export default {
+  packages_business_verification_cq_connection: '连接',
+  packages_business_verification_cq_helpMatch:
+    '筛选文档；下方筛选运算符需放在 $match 内。复制完整数组到查询编辑器中。',
+  packages_business_verification_cq_helpGroup:
+    '按 category 分组并对 amount 求和，请替换为集合中的字段名。',
+  packages_business_verification_cq_helpProject: '选择字段并排除 _id。',
+  packages_business_verification_cq_helpSort: '按 price 升序排列。',
+  packages_business_verification_cq_helpUnwind:
+    '将 items 数组的每个元素展开为独立文档。',
+  packages_business_verification_cq_helpCount: '统计所选集合的文档数。',
+  packages_business_verification_cq_samplesOmitted:
+    '部分一致样例因结果大小限制被省略。字段值未截断，全部查询结果仍参与校验。',
+  packages_business_verification_cq_samplesUnavailable:
+    '该历史校验未保存结果样例，重新执行校验后可查看。',
+  packages_business_verification_cq_samplesEmpty:
+    '本次校验没有可显示的一致样例。',
+  packages_business_verification_cq_exactMatch: '精确一致',
+  packages_business_verification_cq_withinTolerance: '容差内一致',
+  packages_business_verification_cq_sampleRow: '样例行',
+  packages_business_verification_cq_sampleCount:
+    '本次共有 {total} 行一致，以下展示其中 {shown} 行（上限为默认最大结果行数的 1%，向上取整），按结果键配对。',
+  packages_business_verification_cq_samples: '本次校验的结果样例',
+  packages_business_verification_cq_compareResult: '比较结论',
+  packages_business_verification_cq_mongoHelp:
+    '请输入只读 JSON 聚合管道数组，执行时使用上方选择的集合。不支持 db.collection.find(...) 等 shell 命令或 JavaScript 脚本。 帮助弹窗中的筛选条件需放入 $match 阶段，例如：{pipeline}。此示例不限制校验行数。',
+  packages_business_verification_cq_collection: '集合',
+  packages_business_verification_cq_pipeline: 'MongoDB 查询（JSON 管道）',
+  packages_business_verification_cq_sql: '只读 SQL',
+  packages_business_verification_cq_timezone: '查询时区（留空使用连接配置）',
+  packages_business_verification_cq_test: '测试查询',
+  packages_business_verification_cq_testRequired:
+    '请测试查询；修改连接、查询、集合、时区或字段名大小写策略后须重新测试。未匹配列须补齐映射或手动选择忽略后才能保存。',
+  packages_business_verification_cq_preview:
+    '最多预览20行；预览不证明结果键唯一或结果完整。',
+  packages_business_verification_cq_rules:
+    '无结果键时每侧最多一行；多行必须配置唯一结果键。全部输出列必须映射或明确忽略，至少一个比较字段。数值精确比较，NULL与空字符串不同。',
+  packages_business_verification_cq_paimon:
+    'Paimon仅支持单表SQL子集：过滤、聚合、分组和排序；不支持JOIN、CTE或子查询。',
+  packages_business_verification_cq_absoluteTolerance: '绝对容差',
+  packages_business_verification_cq_relativeTolerance: '相对容差',
+  packages_business_verification_cq_exact: '精确比较（默认）',
+  packages_business_verification_cq_toleranceHelp:
+    '容差仅用于有限数值比较。差值 ≤ max(绝对容差, 相对容差 × 两侧绝对值的较大值) 时视为相等；留空保持精确比较，结果键始终精确比较。支持科学计数法，相对容差为比例（0.01 表示 1%）。',
+  packages_business_verification_cq_toleranceInvalid:
+    '容差仅可配置在比较字段，必须为非负十进制数，最多 100 位有效数字，小数位数（含指数）须在 -100 至 100 之间。',
+  packages_business_verification_cq_role: '字段用途',
+  packages_business_verification_cq_key: '结果键',
+  packages_business_verification_cq_compare: '比较值',
+  packages_business_verification_cq_ignore: '明确忽略',
+  packages_business_verification_cq_addMapping: '添加字段映射',
+  packages_business_verification_cq_timeout: '每侧超时（秒）',
+  packages_business_verification_cq_maxRows: '每侧最大结果行数',
+  packages_business_verification_cq_ignoreCase: '字段名忽略大小写',
+  packages_business_verification_cq_mappingInvalid:
+    '所有列须唯一映射或明确忽略；至少一个比较字段，多行须配置结果键。',
+  packages_business_verification_cq_limitsInvalid:
+    '最大行数须为1至10000，超时须为1至3600秒。',
+  packages_business_verification_cq_summary: '查询执行摘要',
+  packages_business_verification_cq_differentFields: '不同字段数',
+  packages_business_verification_cq_differentRows: '同键不同结果行数',
+  packages_business_verification_cq_matched: '一致行数',
+  packages_business_verification_cq_sourceOnly: '源端独有',
+  packages_business_verification_cq_targetOnly: '目标端独有',
+  packages_business_verification_cq_bothEmpty: '两端查询均返回 0 行',
+  packages_business_verification_cq_duration: '耗时（毫秒）',
+  packages_business_verification_cq_rows: '返回行数',
+  packages_business_verification_cq_status: '执行状态',
+  packages_business_verification_cq_resultKey: '结果键',
+  packages_business_verification_cq_field: '源字段 / 目标字段',
+  packages_business_verification_cq_sourceValue: '源值',
+  packages_business_verification_cq_targetValue: '目标值',
+  packages_business_verification_cq_VALUE_MISMATCH: '字段值不同',
+  packages_business_verification_cq_SOURCE_ONLY: '源端独有',
+  packages_business_verification_cq_TARGET_ONLY: '目标端独有',
+  packages_business_verification_cq_success: '成功',
+  packages_business_verification_cq_pending: '等待',
+  packages_business_verification_cq_running: '执行中',
+  packages_business_verification_cq_cancelled: '已取消',
+  packages_business_verification_cq_timeoutState: '超时',
+  packages_business_verification_cq_error: '执行失败',
+  packages_business_verification_cq_ignored: '未参与比较的字段',
+  packages_business_agent_edit_one: '修改任务 Agent',
+
+  packages_business_agent_recheck: '重新检查',
+  packages_business_agent_recheck_clear: '当前未检测到冲突，可以继续保存连接。',
+  packages_business_agent_auto_title: '确认批量改为自动分配',
+  packages_business_agent_auto_confirm:
+    '将以下 {count} 个任务改为平台自动分配并立即保存：{names}。任务先保存，取消或连接保存失败不会撤销这些修改。',
+  packages_business_agent_auto_save: '改为自动分配并保存（{count} 项）',
+  packages_business_agent_actions_hint:
+    '自动操作仅处理本页或已勾选任务中预检可解决的项目。其他项目请按处理方式调整后重新检查。',
+  packages_business_agent_action: '处理方式',
+  packages_business_agent_action_auto: '可自动解决：改为平台自动分配',
+  packages_business_agent_action_no_edit_permission:
+    '仅可查看，需要任务编辑权限',
+  packages_business_agent_action_task_active: '任务活动中，请先停止后重新检查',
+  packages_business_agent_action_connection_conflict:
+    '需调整相关连接的 Agent 配置，改任务无法解决',
+  packages_business_agent_action_unsupported_policy:
+    '此类型没有可修改的任务级 Agent 设置',
+  packages_business_agent_action_policy_conflict:
+    '请手动调整任务 Agent 后重新检查',
+
+  packages_business_agent_tasks_selected: '已选择 {count} 个任务',
+  packages_business_agent_tasks_no_common_agent:
+    '连接变更前后，没有一个 Agent 同时适用于所有选中的任务。请使用平台自动分配，或选择兼容的 Agent 分组。',
+
+  packages_business_agent_tasks_retry:
+    '任务已变化、不可编辑或保存结果不确定，请刷新确认后重试。',
+
+  packages_business_agent_tasks_hint:
+    '仅可选择有编辑权限的非运行任务。任务设置先保存；取消或连接保存失败不会撤销任务修改。',
+
+  packages_business_agent_tasks_edit: '批量修改任务 Agent',
+  packages_business_agent_tasks_saved:
+    '已修改 {count} 个任务。取消或连接保存失败不会撤销已保存的任务设置。',
+  packages_business_agent_tasks_continue: '继续保存连接',
+
   packages_business_status_wait_start: '待启动',
   packages_business_status_starting: '启动中',
   packages_business_status_renewing: '重置中',
@@ -729,6 +847,15 @@ export default {
   packages_business_verification_form_jiaoyangaojing: '校验告警',
   packages_business_verification_form_zanbuzhichi_doris: '暂不支持Doris。',
   packages_business_verification_form_task_alarm: '校验任务告警',
+  packages_business_verification_form_alarm_receivers: '校验告警接收人',
+  packages_business_verification_form_alarm_receivers_system:
+    '使用系统默认接收人',
+  packages_business_verification_form_alarm_receivers_custom: '自定义接收人',
+  packages_business_verification_form_preview_source_user: '用户 {name}',
+  packages_business_verification_form_preview_source_group_user:
+    '{group} / 用户 {name}',
+  packages_business_verification_form_receiver_preview_restricted:
+    '基于隐私保护，此接收人组合无法预览邮箱数，但可以保存。',
   packages_business_verification_form_task_alarm_when_error:
     '当校验任务出错时进行告警',
   packages_business_verification_form_task_alarm_when_diff_result_over_count1:
@@ -1710,4 +1837,93 @@ export default {
     '当任一API Server 连接池资源紧张触发告警阈值时',
   packages_business_api_server_connection_pool_idle_warn:
     '当任一API Server 连接池连接数低于告警阈值时',
+  packages_business_agent_conflict_title: '切换 Agent 存在任务冲突',
+  packages_business_agent_conflict_summary:
+    '本次修改会与 {count} 个任务产生 Agent 冲突。请先调整任务或连接配置，再重新保存。',
+  packages_business_agent_conflict_hidden:
+    '其中有 {count} 个任务无权查看，请联系管理员处理。',
+  packages_business_agent_conflict_type: '任务类型',
+  packages_business_agent_conflict_status: '任务状态',
+  packages_business_agent_conflict_connections: '修改的连接',
+  packages_business_agent_conflict_reason: '冲突原因',
+  packages_business_agent_conflict_reason_connections:
+    '任务关联连接没有共同允许的 Agent。',
+  packages_business_agent_conflict_reason_task:
+    '任务指定的 Agent 不在连接允许的范围内。',
+  packages_business_agent_conflict_type_sync: '数据开发',
+  packages_business_agent_conflict_type_migrate: '数据复制',
+  packages_business_agent_conflict_type_logCollector: '共享挖掘',
+  packages_business_agent_conflict_type_connHeartbeat: '心跳任务',
+  packages_business_agent_conflict_type_inspect: '数据校验',
+  packages_business_connector_requires_download:
+    '此数据源尚未注册，请先下载并注册后再创建连接。',
+  packages_business_connector_update_available: '更新',
+  packages_business_connector_download_title: '下载并注册数据源',
+  packages_business_connector_update_title: '更新数据源',
+  packages_business_connector_download_confirm:
+    '将从 Nexus 下载正式版 {version}，并自动注册该数据源。',
+  packages_business_connector_registration_impact:
+    '该数据源有 {taskCount} 个在途任务和 {inspectCount} 个在途校验任务。请选择注册方式。',
+  packages_business_connector_stop_and_register: '停止任务后注册',
+  packages_business_connector_register_while_running: '无感知注册',
+  packages_business_connector_release_success: '数据源注册成功',
+  packages_business_connector_release_started:
+    '已开始后台注册，您可以继续选择其他数据源。',
+  packages_business_connector_release_failed: '数据源注册失败',
+  packages_business_connector_install: '安装',
+  packages_business_connector_install_connector: '安装 {name}',
+  packages_business_connector_update_connector: '更新 {name}',
+  packages_business_connector_install_complete: '安装完成',
+  packages_business_connector_update_complete: '更新完成',
+  packages_business_connector_install_failed: '安装未完成',
+  packages_business_connector_update_failed: '更新未完成',
+  packages_business_connector_install_running: '正在安装',
+  packages_business_connector_update_running: '正在更新',
+  packages_business_connector_update_method: '更新方式',
+  packages_business_connector_impact_count: '影响 {count} 个任务',
+  packages_business_connector_open_task: '{name}，在新标签页打开任务详情',
+  packages_business_connector_inspect_task: '校验任务',
+  packages_business_connector_sync_task: '关联任务',
+  packages_business_connector_keep_tasks: '保持任务运行',
+  packages_business_connector_keep_tasks_description: '不主动停止任务',
+  packages_business_connector_stop_tasks: '停止任务',
+  packages_business_connector_stop_tasks_description: '自动停止，更新后重启',
+  packages_business_connector_stop_tasks_notice:
+    '更新期间关联任务与校验任务将停止，结束后自动尝试重新启动。',
+  packages_business_connector_stop_and_update: '停止并更新',
+  packages_business_connector_update_to: '更新至 {version}',
+  packages_business_connector_download_check: '下载与校验',
+  packages_business_connector_prepare: '准备',
+  packages_business_connector_register: '注册',
+  packages_business_connector_preparing_install: '准备安装',
+  packages_business_connector_preparing_update: '准备更新',
+  packages_business_connector_progress: '连接器操作进度',
+  packages_business_connector_operation_failed: '操作未完成',
+  packages_business_connector_failure_hint:
+    '请查看错误详情并检查关联任务状态。',
+  packages_business_connector_error_details: '错误详情',
+  packages_business_connector_restart_complete:
+    '更新已完成，可在任务监控页查看自动重启状态。',
+  packages_business_connector_connector_ready: '连接器已就绪。',
+  packages_business_connector_background_notice: '关闭不会中断操作',
+  packages_business_connector_background_continue: '在后台继续',
+  packages_business_connector_check_status: '重新检查状态',
+  packages_business_connector_done: '完成',
+  packages_business_connector_later: '稍后处理',
+  packages_business_connector_no_release: '当前无可用安装版本',
+  packages_business_connector_license_required: '当前许可不支持此连接器',
+  packages_business_connector_installed: '已安装',
+  packages_business_connector_add_data_source: '添加数据源',
+  packages_business_connector_available: '可安装',
+  packages_business_connector_all_types: '全部类型',
+  packages_business_connector_none_installed: '尚未安装数据源',
+  packages_business_connector_no_matches: '暂无匹配的数据源',
+  packages_business_connector_view_all: '查看全部数据源',
+  packages_business_connector_updated: '已更新',
+  packages_business_connector_job_unavailable:
+    '无法找到注册任务，请检查连接器及关联任务的实际状态。',
+  packages_business_connector_poll_unavailable:
+    '暂时无法获取进度，后台操作可能仍在进行。',
+  packages_business_connector_impact_changed:
+    '关联任务发生变化，请重新确认更新方式。',
 }

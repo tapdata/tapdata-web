@@ -1,4 +1,129 @@
 export default {
+  packages_business_verification_cq_connection: 'Connection',
+  packages_business_verification_cq_helpMatch:
+    'Filter documents; the filter operators below belong inside $match. Copy the complete array into the query editor.',
+  packages_business_verification_cq_helpGroup:
+    'Group by category and sum amount. Replace field names with your collection fields.',
+  packages_business_verification_cq_helpProject:
+    'Select fields and exclude _id.',
+  packages_business_verification_cq_helpSort: 'Sort price in ascending order.',
+  packages_business_verification_cq_helpUnwind:
+    'Expand each items array element into a separate document.',
+  packages_business_verification_cq_helpCount:
+    'Count documents in the selected collection.',
+  packages_business_verification_cq_samplesOmitted:
+    'Some matched samples were omitted because of the result size limit. Field values are not truncated; all query results are still compared.',
+  packages_business_verification_cq_samplesUnavailable:
+    'This historical run has no saved result samples. Run the verification again to see samples.',
+  packages_business_verification_cq_samplesEmpty:
+    'There are no matched samples to display for this run.',
+  packages_business_verification_cq_exactMatch: 'Exact match',
+  packages_business_verification_cq_withinTolerance: 'Within tolerance',
+  packages_business_verification_cq_sampleRow: 'Sample row',
+  packages_business_verification_cq_sampleCount:
+    'This run matched {total} rows. Showing {shown} matched result rows (up to 1% of the default row limit, rounded up), paired by result key.',
+  packages_business_verification_cq_samples: 'Results from this comparison',
+  packages_business_verification_cq_compareResult: 'Comparison result',
+  packages_business_verification_cq_mongoHelp:
+    'Use a read-only JSON pipeline array. The collection selected above is used for execution. Shell commands such as db.collection.find(...) and JavaScript are not supported. Put filter conditions from the help dialog inside a $match stage, for example: {pipeline}. This example does not limit the number of rows compared.',
+  packages_business_verification_cq_collection: 'Collection',
+  packages_business_verification_cq_pipeline: 'MongoDB query (JSON pipeline)',
+  packages_business_verification_cq_sql: 'Read-only SQL',
+  packages_business_verification_cq_timezone:
+    'Query timezone (blank uses connection settings)',
+  packages_business_verification_cq_test: 'Test query',
+  packages_business_verification_cq_testRequired:
+    'Test both queries after changing the connection, query, collection, timezone or field-name case policy. Map unmatched columns or explicitly select Ignore before saving.',
+  packages_business_verification_cq_preview:
+    'Preview of up to 20 rows; this does not prove key uniqueness or result completeness.',
+  packages_business_verification_cq_rules:
+    'Without a result key, each side may return at most one row. Multiple rows require unique keys. Map or explicitly ignore every output column and select at least one comparison field. Numbers compare exactly; NULL differs from an empty string.',
+  packages_business_verification_cq_paimon:
+    'Paimon supports a single-table SQL subset: filtering, aggregation, grouping and sorting. JOIN, CTE and subqueries are unsupported.',
+  packages_business_verification_cq_absoluteTolerance: 'Absolute tolerance',
+  packages_business_verification_cq_relativeTolerance: 'Relative tolerance',
+  packages_business_verification_cq_exact: 'Exact comparison (default)',
+  packages_business_verification_cq_toleranceHelp:
+    'For finite numbers only: values match when the difference ≤ max(absolute tolerance, relative tolerance × the larger absolute value). Leave blank for exact comparison. Result keys always compare exactly. Scientific notation is supported; relative tolerance is a ratio (0.01 means 1%).',
+  packages_business_verification_cq_toleranceInvalid:
+    'Tolerances apply only to comparison fields and must be nonnegative decimals with at most 100 significant digits and a scale (including the exponent) between -100 and 100.',
+  packages_business_verification_cq_role: 'Field role',
+  packages_business_verification_cq_key: 'Result key',
+  packages_business_verification_cq_compare: 'Comparison value',
+  packages_business_verification_cq_ignore: 'Explicitly ignored',
+  packages_business_verification_cq_addMapping: 'Add field mapping',
+  packages_business_verification_cq_timeout: 'Timeout per side (seconds)',
+  packages_business_verification_cq_maxRows: 'Maximum rows per side',
+  packages_business_verification_cq_ignoreCase: 'Ignore column name case',
+  packages_business_verification_cq_mappingInvalid:
+    'Map each column once or explicitly ignore it. Choose at least one comparison field and a key for multiple rows.',
+  packages_business_verification_cq_limitsInvalid:
+    'Maximum rows must be 1–10000 and timeout must be 1–3600 seconds.',
+  packages_business_verification_cq_summary: 'Query execution summary',
+  packages_business_verification_cq_differentFields: 'Different fields',
+  packages_business_verification_cq_differentRows: 'Rows with differing values',
+  packages_business_verification_cq_matched: 'Matching rows',
+  packages_business_verification_cq_sourceOnly: 'Source only',
+  packages_business_verification_cq_targetOnly: 'Target only',
+  packages_business_verification_cq_bothEmpty: 'Both queries returned 0 rows',
+  packages_business_verification_cq_duration: 'Duration (ms)',
+  packages_business_verification_cq_rows: 'Returned rows',
+  packages_business_verification_cq_status: 'Execution status',
+  packages_business_verification_cq_resultKey: 'Result key',
+  packages_business_verification_cq_field: 'Source / target field',
+  packages_business_verification_cq_sourceValue: 'Source value',
+  packages_business_verification_cq_targetValue: 'Target value',
+  packages_business_verification_cq_VALUE_MISMATCH: 'Different field values',
+  packages_business_verification_cq_SOURCE_ONLY: 'Source only',
+  packages_business_verification_cq_TARGET_ONLY: 'Target only',
+  packages_business_verification_cq_success: 'Success',
+  packages_business_verification_cq_pending: 'Pending',
+  packages_business_verification_cq_running: 'Running',
+  packages_business_verification_cq_cancelled: 'Cancelled',
+  packages_business_verification_cq_timeoutState: 'Timed out',
+  packages_business_verification_cq_error: 'Execution failed',
+  packages_business_verification_cq_ignored: 'Columns excluded from comparison',
+  packages_business_agent_edit_one: 'Edit task Agent',
+
+  packages_business_agent_recheck: 'Check again',
+  packages_business_agent_recheck_clear:
+    'No conflicts detected. You can continue saving the connection.',
+  packages_business_agent_auto_title: 'Confirm automatic allocation',
+  packages_business_agent_auto_confirm:
+    'Save platform automatic allocation for these {count} tasks: {names}. Task changes are saved first and remain if you cancel or connection saving fails.',
+  packages_business_agent_auto_save:
+    'Set automatic allocation and save ({count})',
+  packages_business_agent_actions_hint:
+    'Automatic action includes only eligible tasks on this page or in your selection. Resolve the other items as indicated, then check again.',
+  packages_business_agent_action: 'How to resolve',
+  packages_business_agent_action_auto:
+    'Can resolve automatically: use platform allocation',
+  packages_business_agent_action_no_edit_permission:
+    'View only; task edit permission required',
+  packages_business_agent_action_task_active:
+    'Task is active; stop it and check again',
+  packages_business_agent_action_connection_conflict:
+    'Change the related connection Agent settings; task changes cannot resolve this',
+  packages_business_agent_action_unsupported_policy:
+    'This task type has no editable task Agent policy',
+  packages_business_agent_action_policy_conflict:
+    'Edit task Agent settings and check again',
+
+  packages_business_agent_tasks_selected: 'Selected {count} tasks',
+  packages_business_agent_tasks_no_common_agent:
+    'No single Agent is allowed for all selected tasks before and after the connection change. Use automatic allocation or choose a compatible Agent group.',
+
+  packages_business_agent_tasks_retry:
+    'The task changed, is not editable, or its save result is unknown. Refresh and retry.',
+
+  packages_business_agent_tasks_hint:
+    'Only editable inactive tasks can be selected. Task changes are saved first and remain saved if connection saving is canceled or fails.',
+
+  packages_business_agent_tasks_edit: 'Batch edit task Agents',
+  packages_business_agent_tasks_saved:
+    '{count} tasks updated. These changes remain saved even if you cancel or connection saving fails.',
+  packages_business_agent_tasks_continue: 'Continue saving connection',
+
   packages_business_status_wait_start: 'Ready To Start',
   packages_business_status_starting: 'Starting',
   packages_business_status_renewing: 'Resetting',
@@ -803,6 +928,17 @@ export default {
   packages_business_verification_form_zanbuzhichi_doris:
     'Doris is not supported yet.',
   packages_business_verification_form_task_alarm: 'Validation task alert',
+  packages_business_verification_form_alarm_receivers:
+    'Validation alert recipients',
+  packages_business_verification_form_alarm_receivers_system:
+    'Use system default recipients',
+  packages_business_verification_form_alarm_receivers_custom:
+    'Custom recipients',
+  packages_business_verification_form_preview_source_user: 'User {name}',
+  packages_business_verification_form_preview_source_group_user:
+    '{group} / User {name}',
+  packages_business_verification_form_receiver_preview_restricted:
+    'Email count preview is unavailable for this recipient combination for privacy reasons. You can still save it.',
   packages_business_verification_form_task_alarm_when_error:
     'Alert when the validation task encounters an error',
   packages_business_verification_form_task_alarm_when_diff_result_over_count1:
@@ -1907,4 +2043,99 @@ export default {
     'When any API Server connection pool resource is tight and triggers the alarm threshold',
   packages_business_api_server_connection_pool_idle_warn:
     'When the number of connections in the connection pool of any API Server falls below the alarm threshold',
+  packages_business_agent_conflict_title: 'Agent changes conflict with tasks',
+  packages_business_agent_conflict_summary:
+    'These changes conflict with {count} tasks. Adjust the task or connection settings before saving again.',
+  packages_business_agent_conflict_hidden:
+    'You do not have permission to view {count} of these tasks. Contact an administrator to resolve them.',
+  packages_business_agent_conflict_type: 'Task type',
+  packages_business_agent_conflict_status: 'Task status',
+  packages_business_agent_conflict_connections: 'Changed connections',
+  packages_business_agent_conflict_reason: 'Conflict reason',
+  packages_business_agent_conflict_reason_connections:
+    'The task connections have no mutually allowed Agent.',
+  packages_business_agent_conflict_reason_task:
+    'The Agent specified by the task is not allowed by its connections.',
+  packages_business_agent_conflict_type_sync: 'Data development',
+  packages_business_agent_conflict_type_migrate: 'Data replication',
+  packages_business_agent_conflict_type_logCollector: 'Shared mining',
+  packages_business_agent_conflict_type_connHeartbeat: 'Heartbeat',
+  packages_business_agent_conflict_type_inspect: 'Data verification',
+  packages_business_connector_requires_download:
+    'This data source is not registered. Download and register it before creating a connection.',
+  packages_business_connector_update_available: 'Update',
+  packages_business_connector_download_title:
+    'Download and Register Data Source',
+  packages_business_connector_update_title: 'Update Data Source',
+  packages_business_connector_download_confirm:
+    'The formal release {version} will be downloaded from Nexus and registered automatically.',
+  packages_business_connector_registration_impact:
+    'This data source has {taskCount} in-flight tasks and {inspectCount} in-flight verification tasks. Choose how to register it.',
+  packages_business_connector_stop_and_register: 'Stop tasks and register',
+  packages_business_connector_register_while_running:
+    'Register without stopping tasks',
+  packages_business_connector_release_success:
+    'Data source registered successfully',
+  packages_business_connector_release_started:
+    'Registration started in the background. You can continue choosing other data sources.',
+  packages_business_connector_release_failed: 'Data source registration failed',
+  packages_business_connector_install: 'Install',
+  packages_business_connector_install_connector: 'Install {name}',
+  packages_business_connector_update_connector: 'Update {name}',
+  packages_business_connector_install_complete: 'Installation complete',
+  packages_business_connector_update_complete: 'Update complete',
+  packages_business_connector_install_failed: 'Installation incomplete',
+  packages_business_connector_update_failed: 'Update incomplete',
+  packages_business_connector_install_running: 'Installing',
+  packages_business_connector_update_running: 'Updating',
+  packages_business_connector_update_method: 'Update method',
+  packages_business_connector_impact_count: 'Affects {count} tasks',
+  packages_business_connector_open_task:
+    'Open {name} task details in a new tab',
+  packages_business_connector_inspect_task: 'Verification task',
+  packages_business_connector_sync_task: 'Related task',
+  packages_business_connector_keep_tasks: 'Keep tasks running',
+  packages_business_connector_keep_tasks_description: 'No automatic stop',
+  packages_business_connector_stop_tasks: 'Stop tasks',
+  packages_business_connector_stop_tasks_description: 'Auto-stop, then restart',
+  packages_business_connector_stop_tasks_notice:
+    'Related tasks and verifications will stop during the update. The system will attempt to restart them afterward.',
+  packages_business_connector_stop_and_update: 'Stop and update',
+  packages_business_connector_update_to: 'Update to {version}',
+  packages_business_connector_download_check: 'Download & verify',
+  packages_business_connector_prepare: 'Prepare',
+  packages_business_connector_register: 'Register',
+  packages_business_connector_preparing_install: 'Preparing installation',
+  packages_business_connector_preparing_update: 'Preparing update',
+  packages_business_connector_progress: 'Connector operation progress',
+  packages_business_connector_operation_failed: 'Operation incomplete',
+  packages_business_connector_failure_hint:
+    'Review the error details and check related tasks.',
+  packages_business_connector_error_details: 'Error details',
+  packages_business_connector_restart_complete:
+    'Update complete. Check task monitoring for automatic restart status.',
+  packages_business_connector_connector_ready: 'The connector is ready.',
+  packages_business_connector_background_notice:
+    'Closing will not interrupt the operation',
+  packages_business_connector_background_continue: 'Continue in background',
+  packages_business_connector_check_status: 'Check status again',
+  packages_business_connector_done: 'Done',
+  packages_business_connector_later: 'Later',
+  packages_business_connector_no_release: 'No installable release is available',
+  packages_business_connector_license_required:
+    'Your license does not include this connector',
+  packages_business_connector_installed: 'Installed',
+  packages_business_connector_add_data_source: 'Add data source',
+  packages_business_connector_available: 'Available to install',
+  packages_business_connector_all_types: 'All types',
+  packages_business_connector_none_installed: 'No data sources installed yet',
+  packages_business_connector_no_matches: 'No matching data sources',
+  packages_business_connector_view_all: 'View all data sources',
+  packages_business_connector_updated: 'Updated',
+  packages_business_connector_job_unavailable:
+    'Registration job not found. Check the connector and related tasks.',
+  packages_business_connector_poll_unavailable:
+    'Progress is temporarily unavailable. The operation may still be running.',
+  packages_business_connector_impact_changed:
+    'Related tasks have changed. Review the update method again.',
 }

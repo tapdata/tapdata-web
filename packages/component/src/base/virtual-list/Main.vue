@@ -41,9 +41,7 @@ export default {
       list: [],
       layoutWidth: 1000,
       selections: [],
-      checkAll: false,
       active: '',
-      isIndeterminate: false,
       tooltipContent: '',
       tooltipPosition: { top: '0px', left: '0px', visibility: 'hidden' },
       tooltipCell: null,
@@ -54,6 +52,20 @@ export default {
     }
   },
   computed: {
+    selectedKeys() {
+      return new Set(this.selections.map((row) => row[this.itemKey]))
+    },
+    visibleSelectedCount() {
+      return this.list.filter(this.getCheckboxValue).length
+    },
+    checkAll() {
+      return (
+        this.list.length > 0 && this.visibleSelectedCount === this.list.length
+      )
+    },
+    isIndeterminate() {
+      return this.visibleSelectedCount > 0 && !this.checkAll
+    },
     cols() {
       const result = cloneDeep(this.columns)
 
@@ -132,17 +144,17 @@ export default {
         this.selections.push(row)
       }
 
-      const selectionsLen = this.selections.length
-      const dataLen = this.data.length
-      this.isIndeterminate = !!selectionsLen && selectionsLen < dataLen
-      this.checkAll = !!selectionsLen && selectionsLen === dataLen
       $emit(this, 'selection-change', this.selections)
     },
 
-    handleCheckAll(val) {
-      this.checkAll = val
-      this.selections = val ? [...this.list] : []
-      this.isIndeterminate = false
+    handleCheckAll(checked) {
+      const visibleKeys = new Set(this.list.map((row) => row[this.itemKey]))
+      const hiddenSelections = this.selections.filter(
+        (row) => !visibleKeys.has(row[this.itemKey]),
+      )
+      this.selections = checked
+        ? [...hiddenSelections, ...this.list]
+        : hiddenSelections
       $emit(this, 'selection-change', this.selections)
     },
 
@@ -153,12 +165,13 @@ export default {
 
     // 清空所有选中
     clearSelection() {
-      this.handleCheckAll(false)
+      this.selections = []
+      $emit(this, 'selection-change', this.selections)
       $emit(this, 'clear-selection')
     },
 
     getCheckboxValue(item) {
-      return this.selections.includes(item)
+      return this.selectedKeys.has(item[this.itemKey])
     },
 
     getRowClass(row, rowIndex) {
@@ -256,8 +269,9 @@ export default {
         >
           <div v-if="item.type === 'selection'" class="cell">
             <ElCheckbox
-              v-model="checkAll"
+              :model-value="checkAll"
               :indeterminate="isIndeterminate"
+              :disabled="list.length === 0"
               @change="handleCheckAll($event)"
             />
           </div>
@@ -318,7 +332,7 @@ export default {
 
                   <template v-else-if="colItem.type === 'selection'">
                     <ElCheckbox
-                      :model-value="selections.includes(item)"
+                      :model-value="getCheckboxValue(item)"
                       @change="toggleRowSelection(item, $event)"
                     />
                   </template>

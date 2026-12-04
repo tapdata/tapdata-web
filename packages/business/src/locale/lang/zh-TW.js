@@ -1,4 +1,122 @@
 export default {
+  packages_business_verification_cq_connection: '連線',
+  packages_business_verification_cq_helpMatch:
+    '篩選文件；下方篩選運算子需放在 $match 內。複製完整陣列到查詢編輯器中。',
+  packages_business_verification_cq_helpGroup:
+    '按 category 分組並對 amount 求和，請替換為集合中的欄位名稱。',
+  packages_business_verification_cq_helpProject: '選擇欄位並排除 _id。',
+  packages_business_verification_cq_helpSort: '按 price 升冪排列。',
+  packages_business_verification_cq_helpUnwind:
+    '將 items 陣列的每個元素展開為獨立文件。',
+  packages_business_verification_cq_helpCount: '統計所選集合的文件數。',
+  packages_business_verification_cq_samplesOmitted:
+    '部分一致樣例因結果大小限制被省略。欄位值未截斷，全部查詢結果仍參與校驗。',
+  packages_business_verification_cq_samplesUnavailable:
+    '該歷史校驗未儲存結果範例，重新執行校驗後可查看。',
+  packages_business_verification_cq_samplesEmpty:
+    '本次校驗沒有可顯示的一致範例。',
+  packages_business_verification_cq_exactMatch: '精確一致',
+  packages_business_verification_cq_withinTolerance: '容差內一致',
+  packages_business_verification_cq_sampleRow: '範例列',
+  packages_business_verification_cq_sampleCount:
+    '本次共有 {total} 列一致，以下顯示其中 {shown} 列（上限為預設最大結果列數的 1%，向上取整），按結果鍵配對。',
+  packages_business_verification_cq_samples: '本次校驗的結果範例',
+  packages_business_verification_cq_compareResult: '比較結論',
+  packages_business_verification_cq_mongoHelp:
+    '請輸入唯讀 JSON 聚合管道陣列，執行時使用上方選擇的集合。不支援 db.collection.find(...) 等 shell 命令或 JavaScript 指令碼。 說明視窗中的篩選條件需放入 $match 階段，例如：{pipeline}。此範例不限制校驗列數。',
+  packages_business_verification_cq_collection: '集合',
+  packages_business_verification_cq_pipeline: 'MongoDB 查詢（JSON 管道）',
+  packages_business_verification_cq_sql: '唯讀 SQL',
+  packages_business_verification_cq_timezone: '查詢時區（留空使用連線設定）',
+  packages_business_verification_cq_test: '測試查詢',
+  packages_business_verification_cq_testRequired:
+    '請測試查詢；修改連線、查詢、集合、時區或欄位名稱大小寫規則後須重新測試。未配對欄位須補齊對應或手動選擇忽略後才能儲存。',
+  packages_business_verification_cq_preview:
+    '最多預覽20列；預覽不代表結果鍵唯一或結果完整。',
+  packages_business_verification_cq_rules:
+    '無結果鍵時每側最多一列；多列必須設定唯一結果鍵。全部輸出欄位必須對應或明確忽略，至少一個比較欄位。數值精確比較，NULL與空字串不同。',
+  packages_business_verification_cq_paimon:
+    'Paimon僅支援單表SQL子集：篩選、彙總、分組與排序；不支援JOIN、CTE或子查詢。',
+  packages_business_verification_cq_absoluteTolerance: '絕對容差',
+  packages_business_verification_cq_relativeTolerance: '相對容差',
+  packages_business_verification_cq_exact: '精確比較（預設）',
+  packages_business_verification_cq_toleranceHelp:
+    '容差僅用於有限數值比較。差值 ≤ max(絕對容差, 相對容差 × 兩側絕對值的較大值) 時視為相等；留空維持精確比較，結果鍵一律精確比較。支援科學記號，相對容差為比例（0.01 表示 1%）。',
+  packages_business_verification_cq_toleranceInvalid:
+    '容差僅可設定於比較欄位，必須為非負十進位數，最多 100 位有效數字，小數位數（含指數）須介於 -100 與 100 之間。',
+  packages_business_verification_cq_role: '欄位用途',
+  packages_business_verification_cq_key: '結果鍵',
+  packages_business_verification_cq_compare: '比較值',
+  packages_business_verification_cq_ignore: '明確忽略',
+  packages_business_verification_cq_addMapping: '新增欄位對應',
+  packages_business_verification_cq_timeout: '每側逾時（秒）',
+  packages_business_verification_cq_maxRows: '每側最大結果列數',
+  packages_business_verification_cq_ignoreCase: '欄位名稱忽略大小寫',
+  packages_business_verification_cq_mappingInvalid:
+    '所有欄位須唯一對應或明確忽略；至少一個比較欄位，多列須設定結果鍵。',
+  packages_business_verification_cq_limitsInvalid:
+    '最大列數須為1至10000，逾時須為1至3600秒。',
+  packages_business_verification_cq_summary: '查詢執行摘要',
+  packages_business_verification_cq_differentFields: '不同欄位數',
+  packages_business_verification_cq_differentRows: '同鍵不同結果列數',
+  packages_business_verification_cq_matched: '一致列數',
+  packages_business_verification_cq_sourceOnly: '來源端獨有',
+  packages_business_verification_cq_targetOnly: '目標端獨有',
+  packages_business_verification_cq_bothEmpty: '兩端查詢均傳回 0 列',
+  packages_business_verification_cq_duration: '耗時（毫秒）',
+  packages_business_verification_cq_rows: '傳回列數',
+  packages_business_verification_cq_status: '執行狀態',
+  packages_business_verification_cq_resultKey: '結果鍵',
+  packages_business_verification_cq_field: '來源欄位 / 目標欄位',
+  packages_business_verification_cq_sourceValue: '來源值',
+  packages_business_verification_cq_targetValue: '目標值',
+  packages_business_verification_cq_VALUE_MISMATCH: '欄位值不同',
+  packages_business_verification_cq_SOURCE_ONLY: '來源端獨有',
+  packages_business_verification_cq_TARGET_ONLY: '目標端獨有',
+  packages_business_verification_cq_success: '成功',
+  packages_business_verification_cq_pending: '等待',
+  packages_business_verification_cq_running: '執行中',
+  packages_business_verification_cq_cancelled: '已取消',
+  packages_business_verification_cq_timeoutState: '逾時',
+  packages_business_verification_cq_error: '執行失敗',
+  packages_business_verification_cq_ignored: '未參與比較的欄位',
+  packages_business_agent_edit_one: '修改任務 Agent',
+
+  packages_business_agent_recheck: '重新檢查',
+  packages_business_agent_recheck_clear: '目前未偵測到衝突，可以繼續儲存連線。',
+  packages_business_agent_auto_title: '確認批次改為自動分配',
+  packages_business_agent_auto_confirm:
+    '將以下 {count} 個任務改為平台自動分配並立即儲存：{names}。任務先儲存，取消或連線儲存失敗不會撤銷這些修改。',
+  packages_business_agent_auto_save: '改為自動分配並儲存（{count} 項）',
+  packages_business_agent_actions_hint:
+    '自動操作僅處理本頁或已勾選任務中預檢可解決的項目。其他項目請依處理方式調整後重新檢查。',
+  packages_business_agent_action: '處理方式',
+  packages_business_agent_action_auto: '可自動解決：改為平台自動分配',
+  packages_business_agent_action_no_edit_permission:
+    '僅可檢視，需要任務編輯權限',
+  packages_business_agent_action_task_active: '任務執行中，請先停止後重新檢查',
+  packages_business_agent_action_connection_conflict:
+    '需調整相關連線的 Agent 設定，修改任務無法解決',
+  packages_business_agent_action_unsupported_policy:
+    '此類型沒有可修改的任務級 Agent 設定',
+  packages_business_agent_action_policy_conflict:
+    '請手動調整任務 Agent 後重新檢查',
+
+  packages_business_agent_tasks_selected: '已選擇 {count} 個任務',
+  packages_business_agent_tasks_no_common_agent:
+    '連線變更前後，沒有一個 Agent 同時適用於所有選取的任務。請使用平台自動分配，或選擇相容的 Agent 分組。',
+
+  packages_business_agent_tasks_retry:
+    '任務已變更、不可編輯或儲存結果不確定，請重新整理確認後重試。',
+
+  packages_business_agent_tasks_hint:
+    '僅可選擇有編輯權限的非執行任務。任務設定先儲存；取消或連線儲存失敗不會撤銷任務修改。',
+
+  packages_business_agent_tasks_edit: '批次修改任務 Agent',
+  packages_business_agent_tasks_saved:
+    '已修改 {count} 個任務。取消或連線儲存失敗不會撤銷已儲存的任務設定。',
+  packages_business_agent_tasks_continue: '繼續儲存連線',
+
   packages_business_status_wait_start: '待啟動',
   packages_business_status_starting: '啟動中',
   packages_business_status_renewing: '重置中',
@@ -730,6 +848,15 @@ export default {
   packages_business_verification_form_jiaoyangaojing: '校驗告警',
   packages_business_verification_form_zanbuzhichi_doris: '暫不支持Doris。 ',
   packages_business_verification_form_task_alarm: '校驗任務告警',
+  packages_business_verification_form_alarm_receivers: '校驗告警接收人',
+  packages_business_verification_form_alarm_receivers_system:
+    '使用系統預設接收人',
+  packages_business_verification_form_alarm_receivers_custom: '自訂接收人',
+  packages_business_verification_form_preview_source_user: '用戶 {name}',
+  packages_business_verification_form_preview_source_group_user:
+    '{group} / 用戶 {name}',
+  packages_business_verification_form_receiver_preview_restricted:
+    '基於隱私保護，此接收人組合無法預覽郵箱數，但可以儲存。',
   packages_business_verification_form_task_alarm_when_error:
     '當校驗任務出錯時進行告警',
   packages_business_verification_form_task_alarm_when_diff_result_over_count1:
@@ -1699,4 +1826,93 @@ export default {
     '當任一API Server 連接池資源緊張触发告警閾值時',
   packages_business_api_server_connection_pool_idle_warn:
     '當任一API Server 連接池連接數低於告警閾值時',
+  packages_business_agent_conflict_title: '切換 Agent 存在任務衝突',
+  packages_business_agent_conflict_summary:
+    '本次修改會與 {count} 個任務產生 Agent 衝突。請先調整任務或連線設定，再重新儲存。',
+  packages_business_agent_conflict_hidden:
+    '其中有 {count} 個任務無權檢視，請聯絡管理員處理。',
+  packages_business_agent_conflict_type: '任務類型',
+  packages_business_agent_conflict_status: '任務狀態',
+  packages_business_agent_conflict_connections: '修改的連線',
+  packages_business_agent_conflict_reason: '衝突原因',
+  packages_business_agent_conflict_reason_connections:
+    '任務關聯的連線沒有共同允許的 Agent。',
+  packages_business_agent_conflict_reason_task:
+    '任務指定的 Agent 不在連線允許的範圍內。',
+  packages_business_agent_conflict_type_sync: '資料開發',
+  packages_business_agent_conflict_type_migrate: '資料複製',
+  packages_business_agent_conflict_type_logCollector: '共享挖掘',
+  packages_business_agent_conflict_type_connHeartbeat: '心跳任務',
+  packages_business_agent_conflict_type_inspect: '資料校驗',
+  packages_business_connector_requires_download:
+    '此資料來源尚未註冊，請先下載並註冊後再建立連線。',
+  packages_business_connector_update_available: '更新',
+  packages_business_connector_download_title: '下載並註冊資料來源',
+  packages_business_connector_update_title: '更新資料來源',
+  packages_business_connector_download_confirm:
+    '將從 Nexus 下載正式版 {version}，並自動註冊此資料來源。',
+  packages_business_connector_registration_impact:
+    '此資料來源有 {taskCount} 個進行中的任務和 {inspectCount} 個進行中的校驗任務。請選擇註冊方式。',
+  packages_business_connector_stop_and_register: '停止任務後註冊',
+  packages_business_connector_register_while_running: '無感知註冊',
+  packages_business_connector_release_success: '資料來源註冊成功',
+  packages_business_connector_release_started:
+    '已開始背景註冊，您可以繼續選擇其他資料來源。',
+  packages_business_connector_release_failed: '資料來源註冊失敗',
+  packages_business_connector_install: '安裝',
+  packages_business_connector_install_connector: '安裝 {name}',
+  packages_business_connector_update_connector: '更新 {name}',
+  packages_business_connector_install_complete: '安裝完成',
+  packages_business_connector_update_complete: '更新完成',
+  packages_business_connector_install_failed: '安裝未完成',
+  packages_business_connector_update_failed: '更新未完成',
+  packages_business_connector_install_running: '正在安裝',
+  packages_business_connector_update_running: '正在更新',
+  packages_business_connector_update_method: '更新方式',
+  packages_business_connector_impact_count: '影響 {count} 個任務',
+  packages_business_connector_open_task: '{name}，在新分頁開啟任務詳情',
+  packages_business_connector_inspect_task: '校驗任務',
+  packages_business_connector_sync_task: '關聯任務',
+  packages_business_connector_keep_tasks: '保持任務執行',
+  packages_business_connector_keep_tasks_description: '不主動停止任務',
+  packages_business_connector_stop_tasks: '停止任務',
+  packages_business_connector_stop_tasks_description: '自動停止，更新後重啟',
+  packages_business_connector_stop_tasks_notice:
+    '更新期間關聯任務與校驗任務將停止，結束後自動嘗試重新啟動。',
+  packages_business_connector_stop_and_update: '停止並更新',
+  packages_business_connector_update_to: '更新至 {version}',
+  packages_business_connector_download_check: '下載與校驗',
+  packages_business_connector_prepare: '準備',
+  packages_business_connector_register: '註冊',
+  packages_business_connector_preparing_install: '準備安裝',
+  packages_business_connector_preparing_update: '準備更新',
+  packages_business_connector_progress: '連接器操作進度',
+  packages_business_connector_operation_failed: '操作未完成',
+  packages_business_connector_failure_hint:
+    '請查看錯誤詳情並檢查關聯任務狀態。',
+  packages_business_connector_error_details: '錯誤詳情',
+  packages_business_connector_restart_complete:
+    '更新已完成，可在任務監控頁查看自動重啟狀態。',
+  packages_business_connector_connector_ready: '連接器已就緒。',
+  packages_business_connector_background_notice: '關閉不會中斷操作',
+  packages_business_connector_background_continue: '在背景繼續',
+  packages_business_connector_check_status: '重新檢查狀態',
+  packages_business_connector_done: '完成',
+  packages_business_connector_later: '稍後處理',
+  packages_business_connector_no_release: '目前沒有可用的安裝版本',
+  packages_business_connector_license_required: '目前授權不支援此連接器',
+  packages_business_connector_installed: '已安裝',
+  packages_business_connector_add_data_source: '新增資料來源',
+  packages_business_connector_available: '可安裝',
+  packages_business_connector_all_types: '所有類型',
+  packages_business_connector_none_installed: '尚未安裝資料來源',
+  packages_business_connector_no_matches: '沒有符合條件的資料來源',
+  packages_business_connector_view_all: '查看所有資料來源',
+  packages_business_connector_updated: '已更新',
+  packages_business_connector_job_unavailable:
+    '找不到註冊任務，請檢查連接器及關聯任務的實際狀態。',
+  packages_business_connector_poll_unavailable:
+    '暫時無法取得進度，背景操作可能仍在進行。',
+  packages_business_connector_impact_changed:
+    '關聯任務已變更，請重新確認更新方式。',
 }
