@@ -208,7 +208,8 @@ test('onPasteNodes and onAddNode preserve custom nodeConfig and fill missing dyn
 
   const { useCanvasOperation, mergeDefaultNodeConfig } =
     loadCanvasOperationModule(validateMod)
-  const { onCopyNodes, onPasteNodes, onAddNode } = useCanvasOperation()
+  const { onCopyNodes, onPasteNodes, onAddNode, getDataflowDataToSave } =
+    useCanvasOperation()
 
   // 1. Pasting a node with custom preImage=false & writeConcern=majority preserves both
   const sourceNode = {
@@ -248,6 +249,27 @@ test('onPasteNodes and onAddNode preserve custom nodeConfig and fill missing dyn
   )
   assert.deepEqual(merged, {
     preImage: true,
+    writeConcern: 'majority',
+    decodeThreads: 8,
+  })
+
+  // 4. A legacy MongoDB source using filling must not acquire preimages on paste
+  const [legacyId] = onPasteNodes(
+    onCopyNodes([
+      {
+        ...sourceNode,
+        nodeConfig: {
+          enableFillingModifiedData: true,
+          writeConcern: 'majority',
+        },
+      },
+    ]),
+  )
+  const savedLegacyConfig = getDataflowDataToSave().dag.nodes.find(
+    (node) => node.id === legacyId,
+  ).nodeConfig
+  assert.deepEqual(savedLegacyConfig, {
+    enableFillingModifiedData: true,
     writeConcern: 'majority',
     decodeThreads: 8,
   })

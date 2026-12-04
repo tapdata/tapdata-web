@@ -597,7 +597,7 @@ export function useCanvasOperation() {
       const pdkProperties = dataflowStore.pdkPropertiesMap[node.attrs?.pdkHash]
       const nodeConfig = node.nodeConfig || {}
       if (pdkProperties) {
-        const formValues = getInitialValuesInBySchema(
+        const defaultNodeConfig = getInitialValuesInBySchema(
           {
             properties: {
               attrs: {
@@ -619,11 +619,10 @@ export function useCanvasOperation() {
             },
           },
           {},
-        )
-        node.nodeConfig = mergeDefaultNodeConfig(
+          'nodeConfig',
           nodeConfig,
-          formValues.nodeConfig,
         )
+        node.nodeConfig = mergeDefaultNodeConfig(nodeConfig, defaultNodeConfig)
       }
     }
     dataflowStore.addNode(node)
