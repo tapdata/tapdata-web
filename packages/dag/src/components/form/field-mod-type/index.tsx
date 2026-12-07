@@ -4,6 +4,7 @@ import i18n from '@tap/i18n'
 import { defineComponent, ref } from 'vue'
 import { useAfterTaskSaved } from '../../../hooks/useAfterTaskSaved'
 import { convertSchemaToTreeData } from '../field-rename/util'
+import { dateOptions } from './date-options.mjs'
 import '../field-rename/index.scss'
 // import de from 'element-ui/src/locale/lang/de'
 
@@ -58,10 +59,7 @@ export const FieldModType = observer(
             label: 'String',
             value: 'String',
           },
-          {
-            label: 'Date',
-            value: 'Date',
-          },
+          ...dateOptions((key) => i18n.t(key)),
           {
             label: 'Double',
             value: 'Double',
@@ -305,19 +303,18 @@ export const FieldModType = observer(
       },
       handleReset(node, data) {
         console.log('fieldProcessor.handleReset', node, data) //eslint-disable-line
-        const self = this
-        const fn = function (node, data) {
-          const nativeData = self.getNativeData(data.id)
+        const fn = (node, data) => {
+          const nativeData = this.getNativeData(data.id)
           for (let i = 0; i < node.childNodes.length; i++) {
             const childNode = node.childNodes[i]
             fn(childNode, childNode.data)
           }
-          for (let i = 0; i < self.operations.length; i++) {
-            if (self.operations[i].field === data.field) {
-              const ops = self.operations[i]
+          for (let i = 0; i < this.operations.length; i++) {
+            if (this.operations[i].field === data.field) {
+              const ops = this.operations[i]
               if (ops.op === 'CONVERT') {
                 if (nativeData) node.data.data_type = data.previousDataType
-                self.operations.splice(i, 1)
+                this.operations.splice(i, 1)
                 i--
                 continue
               }
