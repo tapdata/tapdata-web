@@ -1926,4 +1926,6 @@ export default {
     '暂时无法获取进度，后台操作可能仍在进行。',
   packages_business_connector_impact_changed:
     '关联任务发生变化，请重新确认更新方式。',
+  packages_business_node_task_visibility_summary:
+    '节点共 {total} 个任务，你可查看其中 {visible} 个',
 }

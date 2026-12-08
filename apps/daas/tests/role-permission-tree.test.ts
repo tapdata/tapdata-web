@@ -74,3 +74,44 @@ test('audit log permission stays under system management', () => {
   assert.match(group, /name: 'v2_audit_log'/)
   assert.match(group, /name: 'v2_audit_log_export'/)
 })
+
+test('TAP-13390 exposes v2_dashboard and v2_cluster-management_operation in role tree and locales', async () => {
+  assert.match(pageSortSource, /name: 'v2_dashboard'/)
+  const group = pageSortSource.slice(
+    pageSortSource.indexOf("name: 'v2_system-management'"),
+  )
+  assert.match(group, /name: 'v2_cluster-management_menu'/)
+  assert.match(group, /name: 'v2_cluster-management_operation'/)
+
+  assert.equal(zhCN.role_name_v2_cluster_management_operation, '集群操作')
+  assert.equal(zhTW.role_name_v2_cluster_management_operation, '叢集操作')
+  assert.equal(
+    en.role_name_v2_cluster_management_operation,
+    'Cluster operation',
+  )
+
+  assert.equal(zhCN.dashboard_odh_restricted_task, '受限任务')
+  assert.equal(zhTW.dashboard_odh_restricted_task, '受限任務')
+  assert.equal(en.dashboard_odh_restricted_task, 'Restricted task')
+
+  const routesSource = await readFile(
+    new URL('../src/router/routes.ts', import.meta.url),
+    'utf8',
+  )
+  assert.match(
+    routesSource,
+    /name: 'dashboard'[\s\S]*?meta:\s*\{[\s\S]*?code: 'v2_dashboard'/,
+  )
+  assert.match(
+    routesSource,
+    /name: 'taskRebalanceHistory'[\s\S]*?meta:\s*\{[\s\S]*?code: 'v2_task_rebalance'/,
+  )
+  assert.match(
+    routesSource,
+    /name: 'apiMonitorDetail'[\s\S]*?meta:\s*\{[\s\S]*?code: 'v2_api_monitor'/,
+  )
+  assert.match(
+    routesSource,
+    /name: 'apiMonitorServerDetail'[\s\S]*?meta:\s*\{[\s\S]*?code: 'v2_api_monitor'/,
+  )
+})

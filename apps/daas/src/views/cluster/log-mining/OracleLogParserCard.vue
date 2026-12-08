@@ -62,6 +62,7 @@ const emit = defineEmits<{
           <el-tag v-else type="danger">{{ $t('public_status_stop') }}</el-tag>
           <ElButton
             v-if="item.reportedData.state === 'sleep'"
+            v-readonlybtn="'v2_cluster-management_operation'"
             text
             type="danger"
             :loading="commandLoading || !!operationState"
@@ -73,6 +74,7 @@ const emit = defineEmits<{
           </ElButton>
           <ElButton
             v-else
+            v-readonlybtn="'v2_cluster-management_operation'"
             text
             type="primary"
             :loading="commandLoading || !!operationState"
@@ -82,7 +84,10 @@ const emit = defineEmits<{
             <template #icon><i-lucide-play /></template>
             <span>{{ $t('public_button_start') }}</span>
           </ElButton>
-          <el-dropdown @command="emit('command', $event)">
+          <el-dropdown
+            v-readonlybtn="'v2_cluster-management_operation'"
+            @command="emit('command', $event)"
+          >
             <el-button text>
               <template #icon><i-lucide-ellipsis /></template>
             </el-button>
@@ -156,7 +161,12 @@ const emit = defineEmits<{
                     })
               }}
             </span>
-            <el-button type="primary" text @click="emit('updateLicense')">
+            <el-button
+              v-readonlybtn="'v2_cluster-management_operation'"
+              type="primary"
+              text
+              @click="emit('updateLicense')"
+            >
               <el-icon><i-lucide-upload /></el-icon>
               <span>{{ $t('license_renew_dialog') }}</span>
             </el-button>
@@ -175,7 +185,11 @@ const emit = defineEmits<{
             <span>
               {{ $t('license_expire_days', { val: licenseExpireDays }) }}
             </span>
-            <el-button text @click="emit('updateLicense')">
+            <el-button
+              v-readonlybtn="'v2_cluster-management_operation'"
+              text
+              @click="emit('updateLicense')"
+            >
               {{ $t('license_renew_dialog') }}
             </el-button>
           </div>

@@ -67,6 +67,9 @@ const $has = useHas()
 const hasRebalancePermission = computed(() => {
   return $has('v2_task_rebalance_Edit')
 })
+const hasClusterOperationPermission = computed(() => {
+  return $has('v2_cluster-management_operation')
+})
 
 // Types
 interface TagDialog {
@@ -1450,6 +1453,7 @@ const onUpdateLicenseSuccess = () => {
                 $t('cluster_sync_gover')
               }}</span>
               <ElButton
+                v-readonlybtn="'v2_cluster-management_operation'"
                 :disabled="!multipleSelection.length"
                 type="primary"
                 @click="openSetTagDialog"
@@ -1463,7 +1467,11 @@ const onUpdateLicenseSuccess = () => {
                     $t('public_tags')
                   }}</span>
                   <IconButton @click="handleSearch">magnify</IconButton>
-                  <IconButton @click="handleAddTag">add</IconButton>
+                  <IconButton
+                    v-readonlybtn="'v2_cluster-management_operation'"
+                    @click="handleAddTag"
+                    >add</IconButton
+                  >
                 </div>
                 <ElInput
                   v-if="showSearch"
@@ -1494,13 +1502,17 @@ const onUpdateLicenseSuccess = () => {
                       @dragenter.stop="handleTreeDragEnter($event, data, node)"
                       @dragover.stop="handleTreeDragOver($event, data, node)"
                       @dragleave.stop="handleTreeDragLeave($event, data, node)"
-                      @drop.stop="handleTreeDrop($event, data, node)"
+                      @drop.stop="
+                        hasClusterOperationPermission &&
+                        handleTreeDrop($event, data, node)
+                      "
                     >
                       <VIcon size="12" class="color-primary mr-1"
                         >folder-fill</VIcon
                       >
                       <span class="flex-1 text-ellipsis">{{ data.name }}</span>
                       <ElDropdown
+                        v-readonlybtn="'v2_cluster-management_operation'"
                         class="tree-node-dropdown"
                         @command="handleCommand($event, node)"
                       >
@@ -1584,7 +1596,10 @@ const onUpdateLicenseSuccess = () => {
                   prop="netStatTotals"
                 >
                   <template #default="{ row }">
-                    <div v-readonlybtn="'Cluster_operation'" class="btn">
+                    <div
+                      v-readonlybtn="'v2_cluster-management_operation'"
+                      class="btn"
+                    >
                       <ElButton
                         text
                         type="primary"
@@ -1666,7 +1681,10 @@ const onUpdateLicenseSuccess = () => {
                   prop="netStatTotals"
                 >
                   <template #default="{ row }">
-                    <div v-readonlybtn="'Cluster_operation'" class="btn">
+                    <div
+                      v-readonlybtn="'v2_cluster-management_operation'"
+                      class="btn"
+                    >
                       <ElButton
                         text
                         type="primary"
@@ -1735,7 +1753,10 @@ const onUpdateLicenseSuccess = () => {
                   prop="netStatTotals"
                 >
                   <template #default="{ row }">
-                    <div v-readonlybtn="'Cluster_operation'" class="btn">
+                    <div
+                      v-readonlybtn="'v2_cluster-management_operation'"
+                      class="btn"
+                    >
                       <ElButton
                         text
                         type="primary"
@@ -1875,7 +1896,7 @@ const onUpdateLicenseSuccess = () => {
                     </div>
                   </div>
                   <div
-                    v-readonlybtn="'Cluster_operation'"
+                    v-readonlybtn="'v2_cluster-management_operation'"
                     class="operation-bar flex align-self-start align-center"
                   >
                     <ElButton
@@ -2002,7 +2023,10 @@ const onUpdateLicenseSuccess = () => {
                       >
                     </el-col>
                     <el-col :span="10">
-                      <div v-readonlybtn="'Cluster_operation'" class="btn">
+                      <div
+                        v-readonlybtn="'v2_cluster-management_operation'"
+                        class="btn"
+                      >
                         <ElButton
                           text
                           type="primary"
@@ -2078,7 +2102,10 @@ const onUpdateLicenseSuccess = () => {
                       >
                     </el-col>
                     <el-col :span="10">
-                      <div v-readonlybtn="'Cluster_operation'" class="btn">
+                      <div
+                        v-readonlybtn="'v2_cluster-management_operation'"
+                        class="btn"
+                      >
                         <ElButton
                           text
                           type="primary"
@@ -2145,7 +2172,10 @@ const onUpdateLicenseSuccess = () => {
                       >
                     </el-col>
                     <el-col :span="10">
-                      <div v-readonlybtn="'Cluster_operation'" class="btn">
+                      <div
+                        v-readonlybtn="'v2_cluster-management_operation'"
+                        class="btn"
+                      >
                         <ElButton
                           text
                           type="primary"
@@ -2199,7 +2229,10 @@ const onUpdateLicenseSuccess = () => {
                     <el-col :span="4">
                       <span :class="child.status">{{ child.status }}</span>
                     </el-col>
-                    <el-col v-readonlybtn="'Cluster_operation'" :md="10">
+                    <el-col
+                      v-readonlybtn="'v2_cluster-management_operation'"
+                      :md="10"
+                    >
                       <div class="btn">
                         <ElButton
                           text

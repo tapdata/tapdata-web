@@ -1915,4 +1915,6 @@ export default {
     '暫時無法取得進度，背景操作可能仍在進行。',
   packages_business_connector_impact_changed:
     '關聯任務已變更，請重新確認更新方式。',
+  packages_business_node_task_visibility_summary:
+    '節點共 {total} 個任務，你可查看其中 {visible} 個',
 }

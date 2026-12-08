@@ -11,7 +11,26 @@ import {
 
 import i18n from '@/i18n'
 import { ensurePermissions, signOut } from '@/utils/util'
+import { resolveFirstAccessibleMenuName } from '@/views/dashboard/dashboard-view'
+import { MENU } from './menu'
 import { routes } from './routes'
+
+function collectRouteCodes(
+  list: readonly RouteRecordRaw[],
+  out: Record<string, string | undefined> = {},
+) {
+  for (const r of list) {
+    if (typeof r.name === 'string') {
+      out[r.name] = r.meta?.code as string | undefined
+    }
+    if (r.children?.length) {
+      collectRouteCodes(r.children, out)
+    }
+  }
+  return out
+}
+
+const routeCodeByName = collectRouteCodes(routes as readonly RouteRecordRaw[])
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -48,13 +67,32 @@ router.beforeEach(async (to, from, next) => {
     // 绕开权限判断
     if (matched) {
       if (to.name === 'login' || to.name === 'guide') {
-        next('/')
+        const fallback = resolveFirstAccessibleMenuName(
+          MENU,
+          permissions,
+          routeCodeByName,
+        )
+        next(fallback ? { name: fallback } : '/')
       } else {
         next()
       }
-    } else if (from.name === 'login') {
-      //from为login 上一次重定向无权限跳转到 控制台（返回后不再继续执行后续 next，避免两次跳转相互取消而页面空白）
-      next('/')
+    } else if (
+      from.name === 'login' ||
+      (!from.name && (to.name === 'dashboard' || to.path === '/'))
+    ) {
+      const fallback = resolveFirstAccessibleMenuName(
+        MENU,
+        permissions,
+        routeCodeByName,
+      )
+      if (fallback && fallback !== to.name) {
+        next({ name: fallback, replace: true })
+        return
+      }
+      Message.error({
+        message: i18n.global.t('app_signIn_permission_denied'),
+      })
+      next(false)
       return
     } else {
       Message.error({
