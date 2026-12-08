@@ -1,4 +1,18 @@
 export default {
+  packages_business_verification_cq_mappings: 'Field mappings',
+  packages_business_verification_cq_connectionRequired:
+    'Select source and target connections.',
+  packages_business_verification_cq_queryRequired: 'Enter both queries.',
+  packages_business_verification_cq_collectionRequired:
+    'Enter the MongoDB collection.',
+  packages_business_verification_cq_sourceTestRequired:
+    'Test the source query.',
+  packages_business_verification_cq_targetTestRequired:
+    'Test the target query.',
+  packages_business_verification_cq_notTested: 'Not tested yet',
+  packages_business_verification_cq_pendingMappings:
+    '{count} items need attention: complete the field mappings or select “Explicitly ignore”; add mappings for uncovered fields.',
+
   packages_business_verification_cq_connection: 'Connection',
   packages_business_verification_cq_helpMatch:
     'Filter documents; the filter operators below belong inside $match. Copy the complete array into the query editor.',

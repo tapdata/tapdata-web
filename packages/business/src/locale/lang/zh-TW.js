@@ -1,4 +1,15 @@
 export default {
+  packages_business_verification_cq_mappings: '欄位映射',
+  packages_business_verification_cq_connectionRequired:
+    '請先選擇來源端和目標端連線。',
+  packages_business_verification_cq_queryRequired: '請填寫兩側查詢。',
+  packages_business_verification_cq_collectionRequired: '請填寫 MongoDB 集合。',
+  packages_business_verification_cq_sourceTestRequired: '請測試來源端查詢。',
+  packages_business_verification_cq_targetTestRequired: '請測試目標端查詢。',
+  packages_business_verification_cq_notTested: '尚未測試',
+  packages_business_verification_cq_pendingMappings:
+    '{count} 項待處理：補齊欄位映射或選擇「明確忽略」；缺少的欄位可新增映射。',
+
   packages_business_verification_cq_connection: '連線',
   packages_business_verification_cq_helpMatch:
     '篩選文件；下方篩選運算子需放在 $match 內。複製完整陣列到查詢編輯器中。',

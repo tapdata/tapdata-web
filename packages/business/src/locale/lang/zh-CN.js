@@ -1,4 +1,15 @@
 export default {
+  packages_business_verification_cq_mappings: '字段映射',
+  packages_business_verification_cq_connectionRequired:
+    '请先选择源端和目标端连接。',
+  packages_business_verification_cq_queryRequired: '请填写两侧查询。',
+  packages_business_verification_cq_collectionRequired: '请填写 MongoDB 集合。',
+  packages_business_verification_cq_sourceTestRequired: '请测试源端查询。',
+  packages_business_verification_cq_targetTestRequired: '请测试目标端查询。',
+  packages_business_verification_cq_notTested: '尚未测试',
+  packages_business_verification_cq_pendingMappings:
+    '{count} 项待处理：补齐字段映射或选择“明确忽略”；缺少的字段可添加映射。',
+
   packages_business_verification_cq_connection: '连接',
   packages_business_verification_cq_helpMatch:
     '筛选文档；下方筛选运算符需放在 $match 内。复制完整数组到查询编辑器中。',

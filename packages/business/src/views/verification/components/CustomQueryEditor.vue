@@ -2,10 +2,12 @@
 import { testInspectQuery } from '@tap/api/src/core/inspects'
 import { SqlEditor } from '@tap/form/src/components/sql-editor'
 import { onBeforeUnmount, reactive, ref, watch } from 'vue'
+import CustomQueryHelp from './CustomQueryHelp.vue'
 import MqlHelpDialog from '../../../components/MqlHelpDialog.vue'
 import {
   autoMappings,
   defaultQueryConfig,
+  pendingMappings,
   type QueryItem,
   type QueryMapping,
 } from './customQuery'
@@ -68,6 +70,7 @@ watch(
     for (const side of sides) {
       invalidate(side)
       item[side].querySnapshot = null
+      errors[side] = ''
     }
   },
   { flush: 'sync' },
@@ -143,39 +146,47 @@ async function test(side: 'source' | 'target') {
       >
         <el-input v-model="item[side].table" />
       </el-form-item>
-      <el-form-item
-        :label="
-          $t(
-            item[side].queryKind === 'mongoPipeline'
-              ? 'packages_business_verification_cq_pipeline'
-              : 'packages_business_verification_cq_sql',
-          )
-        "
-      >
+      <el-form-item>
+        <template #label>
+          {{
+            $t(
+              item[side].queryKind === 'mongoPipeline'
+                ? 'packages_business_verification_cq_pipeline'
+                : 'packages_business_verification_cq_sql',
+            )
+          }}
+          <CustomQueryHelp
+            v-if="item[side].queryKind === 'mongoPipeline'"
+            :text="
+              $t('packages_business_verification_cq_mongoHelp', {
+                pipeline: '[{ &quot;$match&quot;: { &quot;price&quot;: 10 } }]',
+              })
+            "
+          />
+          <el-button
+            v-if="item[side].queryKind === 'mongoPipeline'"
+            text
+            @click="helpVisible = true"
+            >{{ $t('public_button_help') }}</el-button
+          >
+          <CustomQueryHelp
+            v-if="/paimon/i.test(item[side].databaseType || '')"
+            :text="$t('packages_business_verification_cq_paimon')"
+          />
+        </template>
         <SqlEditor v-model:value="item[side].customQuery" />
       </el-form-item>
-      <div v-if="item[side].queryKind === 'mongoPipeline'" class="mb-3">
-        <el-alert
-          type="info"
-          :closable="false"
-          :title="
-            $t('packages_business_verification_cq_mongoHelp', {
-              pipeline:
-                '[{&quot;$match&quot;: {&quot;price&quot;: {&quot;$eq&quot;: 10}}}]',
-            })
-          "
-        />
-        <el-button text @click="helpVisible = true">
-          <el-icon class="mr-1"><i-lucide-circle-help /></el-icon>
-          {{ $t('public_button_help') }}
-        </el-button>
-      </div>
       <el-form-item :label="$t('packages_business_verification_cq_timezone')">
         <el-input v-model="item[side].queryTimezone" />
       </el-form-item>
       <el-button
         :loading="busy[side]"
-        :disabled="!item[side].connectionId || !item[side].customQuery?.trim()"
+        :disabled="
+          !item[side].connectionId ||
+          !item[side].customQuery?.trim() ||
+          (item[side].queryKind === 'mongoPipeline' &&
+            !item[side].table?.trim())
+        "
         @click="test(side)"
         >{{ $t('packages_business_verification_cq_test') }}</el-button
       >
@@ -186,13 +197,16 @@ async function test(side: 'source' | 'target') {
         :title="errors[side]"
         :closable="false"
       />
-      <el-alert
+      <p
         v-if="!item[side].querySnapshot"
-        class="mt-2"
-        type="info"
-        :title="$t('packages_business_verification_cq_testRequired')"
-        :closable="false"
-      />
+        class="mt-2 text-secondary"
+        role="status"
+      >
+        {{ $t('packages_business_verification_cq_notTested') }}
+        <CustomQueryHelp
+          :text="$t('packages_business_verification_cq_testRequired')"
+        />
+      </p>
       <template v-else>
         <p class="my-2">
           {{ $t('packages_business_verification_cq_preview') }}
@@ -211,27 +225,22 @@ async function test(side: 'source' | 'target') {
           />
         </el-table>
       </template>
-      <el-alert
-        v-if="/paimon/i.test(item[side].databaseType || '')"
-        class="mt-2"
-        :title="$t('packages_business_verification_cq_paimon')"
-        type="warning"
-        :closable="false"
-      />
     </div>
   </div>
-  <el-alert
-    class="my-3"
-    type="info"
-    :closable="false"
-    :title="$t('packages_business_verification_cq_rules')"
-  />
-  <el-alert
-    class="my-3"
-    type="info"
-    :closable="false"
-    :title="$t('packages_business_verification_cq_toleranceHelp')"
-  />
+  <div class="my-3 flex align-center gap-2">
+    {{ $t('packages_business_verification_cq_mappings') }}
+    <CustomQueryHelp :text="$t('packages_business_verification_cq_rules')" />
+    <span
+      v-if="item.source.querySnapshot && item.target.querySnapshot"
+      role="status"
+    >
+      {{
+        $t('packages_business_verification_cq_pendingMappings', {
+          count: pendingMappings(item),
+        })
+      }}
+    </span>
+  </div>
   <el-table
     v-if="item.source.querySnapshot && item.target.querySnapshot"
     :data="item.customQueryConfig!.mappings"
@@ -279,6 +288,12 @@ async function test(side: 'source' | 'target') {
       :label="$t(`packages_business_verification_cq_${field}`)"
       width="160"
     >
+      <template #header>
+        {{ $t(`packages_business_verification_cq_${field}`) }}
+        <CustomQueryHelp
+          :text="$t('packages_business_verification_cq_toleranceHelp')"
+        />
+      </template>
       <template #default="{ row }">
         <el-input
           v-if="row.role === 'compare'"

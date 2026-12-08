@@ -5,6 +5,8 @@ import {
   defaultQueryConfig,
   isCustomQueryResult,
   queryError,
+  querySetupError,
+  pendingMappings,
   type QueryItem,
 } from '../src/views/verification/components/customQuery.ts'
 
@@ -64,4 +66,46 @@ test('query summaries are selected from batch stats or typed differences', () =>
     ]),
     true,
   )
+})
+
+test('pending mappings include incomplete pairs and deleted output mappings', () => {
+  const item = itemWithUnmatchedAmounts()
+  assert.equal(pendingMappings(item), 2)
+  item.customQueryConfig!.mappings[1].role = 'ignore'
+  assert.equal(pendingMappings(item), 1)
+  item.customQueryConfig!.mappings.pop()
+  assert.equal(pendingMappings(item), 1)
+  assert.equal(queryError(item), 'mappingInvalid')
+  item.customQueryConfig!.mappings.push({
+    target: 'amount_sum',
+    role: 'ignore',
+  })
+  assert.equal(pendingMappings(item), 0)
+  assert.equal(queryError(item), undefined)
+})
+
+test('setup guidance follows connection, query, collection and per-side tests', () => {
+  const item: QueryItem = {
+    source: {},
+    target: {},
+    customQueryConfig: defaultQueryConfig(),
+  }
+  assert.equal(querySetupError(item), 'connectionRequired')
+  for (const side of ['source', 'target'] as const) {
+    item[side].connectionId = side
+    item[side].customQuery = 'select 1'
+  }
+  item.source.customQuery = ' '
+  assert.equal(querySetupError(item), 'queryRequired')
+  item.source.customQuery = '[]'
+  item.source.queryKind = 'mongoPipeline'
+  assert.equal(querySetupError(item), 'collectionRequired')
+  item.source.table = 'orders'
+  assert.equal(querySetupError(item), 'sourceTestRequired')
+  const tested = itemWithUnmatchedAmounts()
+  item.source.querySnapshot = tested.source.querySnapshot
+  assert.equal(querySetupError(item), 'targetTestRequired')
+  item.target.querySnapshot = tested.target.querySnapshot
+  item.customQueryConfig!.mappings = autoMappings(item)
+  assert.equal(querySetupError(item), 'mappingInvalid')
 })

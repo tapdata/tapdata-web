@@ -39,7 +39,11 @@ import { CONNECTION_STATUS_MAP } from '../../../shared/const'
 import { inspectMethod as inspectMethodMap } from '../const.js'
 import CollateMap from './CollateMap.vue'
 import CustomQueryEditor from './CustomQueryEditor.vue'
-import { queryError, type QueryConfig, type QuerySnapshot } from './customQuery'
+import {
+  querySetupError,
+  type QueryConfig,
+  type QuerySnapshot,
+} from './customQuery'
 import { DATA_NODE_TYPES, META_INSTANCE_FIELDS, TABLE_PARAMS } from './const'
 import DocsDrawer from './DocsDrawer.vue'
 import FieldDialog from './FieldDialog.vue'
@@ -1052,27 +1056,22 @@ const validate = async () => {
   const tasks = getList()
 
   if (!tasks.length) {
-    updateErrorMsg('')
-    return
+    const message =
+      props.inspectMethod === 'custom_query'
+        ? i18n.t('packages_business_verification_cq_connectionRequired')
+        : ''
+    updateErrorMsg(message, message ? 'incomplete' : '')
+    return message
   }
 
   let index = 0
   let message = ''
   const SHOW_COUNT = 20
   if (props.inspectMethod === 'custom_query') {
-    const hasQuery = tasks.every(
-      (task) =>
-        task.source.customQuery?.trim() && task.target.customQuery?.trim(),
-    )
-    if (!hasQuery) {
-      message = i18n.t('packages_business_verification_custom_query_required')
-      updateErrorMsg(message, 'error')
-      return message
-    }
-    const problem = tasks.map((task) => queryError(task)).find(Boolean)
+    const problem = tasks.map((task) => querySetupError(task)).find(Boolean)
     if (problem) {
       message = i18n.t(`packages_business_verification_cq_${problem}`)
-      updateErrorMsg(message, 'error')
+      updateErrorMsg(message, 'incomplete')
       return message
     }
     updateErrorMsg('')

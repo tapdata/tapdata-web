@@ -393,7 +393,7 @@ onBeforeUnmount(() => {
 
 const saveDisabled = computed(() => {
   return (
-    errorMessageLevel.value === 'error' ||
+    ['error', 'incomplete'].includes(errorMessageLevel.value) ||
     (alarmReceiverMode.value === 'CUSTOM' && alarmReceiverInvalid.value) ||
     autoAddTableLoading.value ||
     loading.value
@@ -1470,7 +1470,7 @@ provide('ConnectorMap', ConnectorMap)
       <template v-if="!!errorMessageLevel">
         <el-divider class="mx-4" direction="vertical" />
         <el-alert
-          type="error"
+          :type="errorMessageLevel === 'incomplete' ? 'info' : 'error'"
           show-icon
           :closable="false"
           class="w-auto fit-content"
