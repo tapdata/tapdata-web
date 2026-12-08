@@ -107,5 +107,6 @@ test('setup guidance follows connection, query, collection and per-side tests', 
   assert.equal(querySetupError(item), 'targetTestRequired')
   item.target.querySnapshot = tested.target.querySnapshot
   item.customQueryConfig!.mappings = autoMappings(item)
-  assert.equal(querySetupError(item), 'mappingInvalid')
+  assert.equal(querySetupError(item), undefined)
+  assert.equal(queryError(item), 'mappingInvalid')
 })

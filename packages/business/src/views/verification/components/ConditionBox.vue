@@ -40,6 +40,7 @@ import { inspectMethod as inspectMethodMap } from '../const.js'
 import CollateMap from './CollateMap.vue'
 import CustomQueryEditor from './CustomQueryEditor.vue'
 import {
+  queryError,
   querySetupError,
   type QueryConfig,
   type QuerySnapshot,
@@ -1068,18 +1069,14 @@ const validate = async () => {
   let message = ''
   const SHOW_COUNT = 20
   if (props.inspectMethod === 'custom_query') {
-    const problem = tasks.map((task) => querySetupError(task)).find(Boolean)
-    if (problem) {
-      message = i18n.t(`packages_business_verification_cq_${problem}`)
-      const level = [
-        'limitsInvalid',
-        'toleranceInvalid',
-        'mappingInvalid',
-      ].includes(problem)
-        ? 'error'
-        : 'incomplete'
-      updateErrorMsg(message, level)
-      return message
+    for (const task of tasks) {
+      const setupProblem = querySetupError(task)
+      const problem = setupProblem ?? queryError(task)
+      if (problem) {
+        message = i18n.t(`packages_business_verification_cq_${problem}`)
+        updateErrorMsg(message, setupProblem ? 'incomplete' : 'error')
+        return message
+      }
     }
     updateErrorMsg('')
     return

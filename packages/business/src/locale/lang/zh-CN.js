@@ -1,15 +1,4 @@
 export default {
-  packages_business_verification_cq_mappings: '字段映射',
-  packages_business_verification_cq_connectionRequired:
-    '请先选择源端和目标端连接。',
-  packages_business_verification_cq_queryRequired: '请填写两侧查询。',
-  packages_business_verification_cq_collectionRequired: '请填写 MongoDB 集合。',
-  packages_business_verification_cq_sourceTestRequired: '请测试源端查询。',
-  packages_business_verification_cq_targetTestRequired: '请测试目标端查询。',
-  packages_business_verification_cq_notTested: '尚未测试',
-  packages_business_verification_cq_pendingMappings:
-    '{count} 项待处理：补齐字段映射或选择“明确忽略”；缺少的字段可添加映射。',
-
   packages_business_verification_cq_connection: '连接',
   packages_business_verification_cq_helpMatch:
     '筛选文档；下方筛选运算符需放在 $match 内。复制完整数组到查询编辑器中。',
@@ -37,11 +26,21 @@ export default {
   packages_business_verification_cq_pipeline: 'MongoDB 查询（JSON 管道）',
   packages_business_verification_cq_sql: '只读 SQL',
   packages_business_verification_cq_timezone: '查询时区（留空使用连接配置）',
+  packages_business_verification_cq_connectionRequired:
+    '请先选择源端和目标端连接。',
+  packages_business_verification_cq_queryRequired: '请填写两侧查询。',
+  packages_business_verification_cq_collectionRequired: '请填写 MongoDB 集合。',
   packages_business_verification_cq_test: '测试查询',
+  packages_business_verification_cq_notTested: '尚未测试',
+  packages_business_verification_cq_sourceTestRequired: '请测试源端查询。',
+  packages_business_verification_cq_targetTestRequired: '请测试目标端查询。',
   packages_business_verification_cq_testRequired:
     '请测试查询；修改连接、查询、集合、时区或字段名大小写策略后须重新测试。未匹配列须补齐映射或手动选择忽略后才能保存。',
   packages_business_verification_cq_preview:
     '最多预览20行；预览不证明结果键唯一或结果完整。',
+  packages_business_verification_cq_mappings: '字段映射',
+  packages_business_verification_cq_pendingMappings:
+    '{count} 项待处理：补齐字段映射或选择“明确忽略”；缺少的字段可添加映射。',
   packages_business_verification_cq_rules:
     '无结果键时每侧最多一行；多行必须配置唯一结果键。全部输出列必须映射或明确忽略，至少一个比较字段。数值精确比较，NULL与空字符串不同。',
   packages_business_verification_cq_paimon:
@@ -618,8 +617,6 @@ export default {
   packages_business_verification_custom_query: '自定义查询校验',
   packages_business_verification_custom_query_tip:
     '分别在源端和目标端执行只读 SQL，并比较查询结果。',
-  packages_business_verification_custom_query_required:
-    '请分别填写源端和目标端查询语句。',
   packages_business_verification_custom_query_source_sql: '源端 SQL',
   packages_business_verification_custom_query_target_sql: '目标端 SQL',
   packages_business_verification_custom_query_sort_fields: '排序字段',

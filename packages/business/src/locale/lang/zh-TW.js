@@ -1,15 +1,4 @@
 export default {
-  packages_business_verification_cq_mappings: '欄位映射',
-  packages_business_verification_cq_connectionRequired:
-    '請先選擇來源端和目標端連線。',
-  packages_business_verification_cq_queryRequired: '請填寫兩側查詢。',
-  packages_business_verification_cq_collectionRequired: '請填寫 MongoDB 集合。',
-  packages_business_verification_cq_sourceTestRequired: '請測試來源端查詢。',
-  packages_business_verification_cq_targetTestRequired: '請測試目標端查詢。',
-  packages_business_verification_cq_notTested: '尚未測試',
-  packages_business_verification_cq_pendingMappings:
-    '{count} 項待處理：補齊欄位映射或選擇「明確忽略」；缺少的欄位可新增映射。',
-
   packages_business_verification_cq_connection: '連線',
   packages_business_verification_cq_helpMatch:
     '篩選文件；下方篩選運算子需放在 $match 內。複製完整陣列到查詢編輯器中。',
@@ -37,11 +26,21 @@ export default {
   packages_business_verification_cq_pipeline: 'MongoDB 查詢（JSON 管道）',
   packages_business_verification_cq_sql: '唯讀 SQL',
   packages_business_verification_cq_timezone: '查詢時區（留空使用連線設定）',
+  packages_business_verification_cq_connectionRequired:
+    '請先選擇來源端和目標端連線。',
+  packages_business_verification_cq_queryRequired: '請填寫兩側查詢。',
+  packages_business_verification_cq_collectionRequired: '請填寫 MongoDB 集合。',
   packages_business_verification_cq_test: '測試查詢',
+  packages_business_verification_cq_notTested: '尚未測試',
+  packages_business_verification_cq_sourceTestRequired: '請測試來源端查詢。',
+  packages_business_verification_cq_targetTestRequired: '請測試目標端查詢。',
   packages_business_verification_cq_testRequired:
     '請測試查詢；修改連線、查詢、集合、時區或欄位名稱大小寫規則後須重新測試。未配對欄位須補齊對應或手動選擇忽略後才能儲存。',
   packages_business_verification_cq_preview:
     '最多預覽20列；預覽不代表結果鍵唯一或結果完整。',
+  packages_business_verification_cq_mappings: '欄位映射',
+  packages_business_verification_cq_pendingMappings:
+    '{count} 項待處理：補齊欄位映射或選擇「明確忽略」；缺少的欄位可新增映射。',
   packages_business_verification_cq_rules:
     '無結果鍵時每側最多一列；多列必須設定唯一結果鍵。全部輸出欄位必須對應或明確忽略，至少一個比較欄位。數值精確比較，NULL與空字串不同。',
   packages_business_verification_cq_paimon:
@@ -618,8 +617,6 @@ export default {
   packages_business_verification_custom_query: '自訂查詢校驗',
   packages_business_verification_custom_query_tip:
     '分別在來源端和目標端執行唯讀 SQL，並比較查詢結果。',
-  packages_business_verification_custom_query_required:
-    '請分別填寫來源端和目標端查詢語句。',
   packages_business_verification_custom_query_source_sql: '來源端 SQL',
   packages_business_verification_custom_query_target_sql: '目標端 SQL',
   packages_business_verification_custom_query_sort_fields: '排序欄位',

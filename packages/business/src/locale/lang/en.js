@@ -1,18 +1,4 @@
 export default {
-  packages_business_verification_cq_mappings: 'Field mappings',
-  packages_business_verification_cq_connectionRequired:
-    'Select source and target connections.',
-  packages_business_verification_cq_queryRequired: 'Enter both queries.',
-  packages_business_verification_cq_collectionRequired:
-    'Enter the MongoDB collection.',
-  packages_business_verification_cq_sourceTestRequired:
-    'Test the source query.',
-  packages_business_verification_cq_targetTestRequired:
-    'Test the target query.',
-  packages_business_verification_cq_notTested: 'Not tested yet',
-  packages_business_verification_cq_pendingMappings:
-    '{count} items need attention: complete the field mappings or select “Explicitly ignore”; add mappings for uncovered fields.',
-
   packages_business_verification_cq_connection: 'Connection',
   packages_business_verification_cq_helpMatch:
     'Filter documents; the filter operators below belong inside $match. Copy the complete array into the query editor.',
@@ -43,11 +29,24 @@ export default {
   packages_business_verification_cq_sql: 'Read-only SQL',
   packages_business_verification_cq_timezone:
     'Query timezone (blank uses connection settings)',
+  packages_business_verification_cq_connectionRequired:
+    'Select source and target connections.',
+  packages_business_verification_cq_queryRequired: 'Enter both queries.',
+  packages_business_verification_cq_collectionRequired:
+    'Enter the MongoDB collection.',
   packages_business_verification_cq_test: 'Test query',
+  packages_business_verification_cq_notTested: 'Not tested yet',
+  packages_business_verification_cq_sourceTestRequired:
+    'Test the source query.',
+  packages_business_verification_cq_targetTestRequired:
+    'Test the target query.',
   packages_business_verification_cq_testRequired:
     'Test both queries after changing the connection, query, collection, timezone or field-name case policy. Map unmatched columns or explicitly select Ignore before saving.',
   packages_business_verification_cq_preview:
     'Preview of up to 20 rows; this does not prove key uniqueness or result completeness.',
+  packages_business_verification_cq_mappings: 'Field mappings',
+  packages_business_verification_cq_pendingMappings:
+    'Pending mappings ({count}). Complete the mappings or explicitly ignore columns. Add mappings for any uncovered columns.',
   packages_business_verification_cq_rules:
     'Without a result key, each side may return at most one row. Multiple rows require unique keys. Map or explicitly ignore every output column and select at least one comparison field. Numbers compare exactly; NULL differs from an empty string.',
   packages_business_verification_cq_paimon:
@@ -669,8 +668,6 @@ export default {
   packages_business_verification_custom_query: 'Custom Query Validation',
   packages_business_verification_custom_query_tip:
     'Run separate read-only SQL queries on the source and target, then compare their results.',
-  packages_business_verification_custom_query_required:
-    'Enter a query for both the source and target.',
   packages_business_verification_custom_query_source_sql: 'Source SQL',
   packages_business_verification_custom_query_target_sql: 'Target SQL',
   packages_business_verification_custom_query_sort_fields: 'Sort fields',

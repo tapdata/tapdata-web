@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { testInspectQuery } from '@tap/api/src/core/inspects'
 import { SqlEditor } from '@tap/form/src/components/sql-editor'
-import { onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import CustomQueryHelp from './CustomQueryHelp.vue'
 import MqlHelpDialog from '../../../components/MqlHelpDialog.vue'
 import {
@@ -25,6 +25,11 @@ onBeforeUnmount(() => {
   for (const side of sides) invalidate(side)
 })
 const item = props.item
+const pendingCount = computed(() =>
+  item.source.querySnapshot && item.target.querySnapshot
+    ? pendingMappings(item)
+    : 0,
+)
 const columnIdentity = (snapshot: QueryItem['source']['querySnapshot']) =>
   JSON.stringify(snapshot?.columns.map(({ name, type }) => [name, type]).sort())
 const testedColumns = {
@@ -230,17 +235,10 @@ async function test(side: 'source' | 'target') {
   <div class="my-3 flex align-center gap-2">
     {{ $t('packages_business_verification_cq_mappings') }}
     <CustomQueryHelp :text="$t('packages_business_verification_cq_rules')" />
-    <span
-      v-if="
-        item.source.querySnapshot &&
-        item.target.querySnapshot &&
-        pendingMappings(item) > 0
-      "
-      role="status"
-    >
+    <span v-if="pendingCount > 0" role="status">
       {{
         $t('packages_business_verification_cq_pendingMappings', {
-          count: pendingMappings(item),
+          count: pendingCount,
         })
       }}
     </span>

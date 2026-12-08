@@ -185,5 +185,4 @@ export function querySetupError(item: QueryItem) {
   }
   if (!item.source.querySnapshot?.fingerprint) return 'sourceTestRequired'
   if (!item.target.querySnapshot?.fingerprint) return 'targetTestRequired'
-  return queryError(item)
 }
