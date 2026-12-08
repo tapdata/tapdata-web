@@ -1071,7 +1071,14 @@ const validate = async () => {
     const problem = tasks.map((task) => querySetupError(task)).find(Boolean)
     if (problem) {
       message = i18n.t(`packages_business_verification_cq_${problem}`)
-      updateErrorMsg(message, 'incomplete')
+      const level = [
+        'limitsInvalid',
+        'toleranceInvalid',
+        'mappingInvalid',
+      ].includes(problem)
+        ? 'error'
+        : 'incomplete'
+      updateErrorMsg(message, level)
       return message
     }
     updateErrorMsg('')
