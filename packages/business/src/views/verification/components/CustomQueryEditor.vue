@@ -231,7 +231,11 @@ async function test(side: 'source' | 'target') {
     {{ $t('packages_business_verification_cq_mappings') }}
     <CustomQueryHelp :text="$t('packages_business_verification_cq_rules')" />
     <span
-      v-if="item.source.querySnapshot && item.target.querySnapshot"
+      v-if="
+        item.source.querySnapshot &&
+        item.target.querySnapshot &&
+        pendingMappings(item) > 0
+      "
       role="status"
     >
       {{
