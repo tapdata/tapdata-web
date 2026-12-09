@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   ALARM_SETTINGS_PERMISSION,
   canAccessSettingMenu,
+  resolvePermissionGuard,
   toggleWebhookSwitch,
 } from '../src/utils/webhook-alerts.ts'
 
@@ -79,4 +80,88 @@ test('canAccessSettingMenu gates both alarmSetting and webhookAlerts by v2_alarm
   assert.equal(canAccessSettingMenu('webhookAlerts', denyAll), false)
   assert.equal(canAccessSettingMenu('accountSetting', denyAll), true)
   assert.equal(canAccessSettingMenu('webhookAlerts', undefined), false)
+})
+
+test('resolvePermissionGuard allows direct navigation when user has alarm permission', () => {
+  const webhookRoute = {
+    name: 'webhookAlerts',
+    path: '/settingCenter/webhook-alerts',
+    meta: { code: ALARM_SETTINGS_PERMISSION },
+    matched: [{ name: 'settingCenter' }, { name: 'webhookAlerts' }],
+  }
+  const startLocation = { name: undefined, path: '/', matched: [] }
+
+  const decision = resolvePermissionGuard(webhookRoute, startLocation, [
+    { code: ALARM_SETTINGS_PERMISSION },
+  ])
+
+  assert.deepEqual(decision, { action: 'allow' })
+})
+
+test('resolvePermissionGuard redirects initial unauthorized navigation to avoid blank screen', () => {
+  const webhookRoute = {
+    name: 'webhookAlerts',
+    path: '/settingCenter/webhook-alerts',
+    meta: { code: ALARM_SETTINGS_PERMISSION },
+    matched: [{ name: 'settingCenter' }, { name: 'webhookAlerts' }],
+  }
+  const startLocation = { name: undefined, path: '/', matched: [] }
+
+  assert.deepEqual(
+    resolvePermissionGuard(webhookRoute, startLocation, [
+      { code: 'v2_dashboard' },
+    ]),
+    {
+      action: 'redirect',
+      to: { name: 'accountSetting', replace: true },
+      showDeniedMessage: true,
+    },
+  )
+
+  const roleRoute = {
+    name: 'roleList',
+    path: '/roles',
+    meta: { code: 'v2_role_management' },
+    matched: [{ name: 'roleList' }],
+  }
+  assert.deepEqual(resolvePermissionGuard(roleRoute, startLocation, []), {
+    action: 'redirect',
+    to: '/',
+    showDeniedMessage: true,
+  })
+})
+
+test('resolvePermissionGuard blocks in-app unauthorized navigation and preserves login redirect', () => {
+  const webhookRoute = {
+    name: 'webhookAlerts',
+    path: '/settingCenter/webhook-alerts',
+    meta: { code: ALARM_SETTINGS_PERMISSION },
+    matched: [{ name: 'settingCenter' }, { name: 'webhookAlerts' }],
+  }
+  const dashboardRoute = {
+    name: 'dashboard',
+    path: '/dashboard',
+    matched: [{ name: 'layout' }, { name: 'dashboard' }],
+  }
+
+  assert.deepEqual(
+    resolvePermissionGuard(webhookRoute, dashboardRoute, [
+      { code: 'v2_dashboard' },
+    ]),
+    {
+      action: 'block',
+      showDeniedMessage: true,
+    },
+  )
+
+  const loginRoute = {
+    name: 'login',
+    path: '/login',
+    matched: [{ name: 'login' }],
+  }
+  assert.deepEqual(resolvePermissionGuard(webhookRoute, loginRoute, []), {
+    action: 'redirect',
+    to: '/',
+    showDeniedMessage: false,
+  })
 })
