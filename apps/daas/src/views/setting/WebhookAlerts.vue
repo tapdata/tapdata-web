@@ -21,6 +21,7 @@ import { HighlightCode } from '@tap/form/src/components/highlight-code'
 import { JsonEditor } from '@tap/form/src/components/json-editor'
 import { useI18n } from '@tap/i18n'
 import { nextTick, onMounted, reactive, ref } from 'vue'
+import { toggleWebhookSwitch } from '@/utils/webhook-alerts'
 import type { FormInstance, FormRules } from 'element-plus'
 
 const { t } = useI18n()
@@ -331,14 +332,12 @@ const save = () => {
 
 const handleSwitch = (row: WebhookItem) => {
   switchStateMap[row.id] = true
-  const method = row.open ? closeWebhook : openWebhook
-  method(row.id)
+  toggleWebhookSwitch(row, closeWebhook, openWebhook)
     .then(() => {
-      row.open = !row.open
       ElMessage.success(t('public_message_operation_success'))
     })
     .catch(() => {
-      row.open = !row.open
+      // One-way :model-value keeps row.open unchanged when the request fails
     })
     .finally(() => {
       delete switchStateMap[row.id]
