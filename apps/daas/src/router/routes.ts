@@ -964,6 +964,7 @@ export const routes = [
         component: () => import('@/views/setting/WebhookAlerts.vue'),
         meta: {
           title: 'page_title_webhook_alerts',
+          code: 'v2_alarm_settings_menu',
           isNotAside: true,
         },
       },

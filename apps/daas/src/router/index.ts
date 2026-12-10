@@ -11,6 +11,7 @@ import {
 
 import i18n from '@/i18n'
 import { ensurePermissions, signOut } from '@/utils/util'
+import { resolvePermissionGuard } from '@/utils/webhook-alerts'
 import { routes } from './routes'
 
 const router = createRouter({
@@ -41,20 +42,16 @@ router.beforeEach(async (to, from, next) => {
     }
 
     //判断当前路由的页面是否有权限，无权限则不跳转，有权限则执行跳转
-    let matched = true
-    if (to.meta.code) {
-      matched = permissions?.some((p) => p.code === to.meta.code)
-    }
-    // 绕开权限判断
-    if (matched) {
-      if (to.name === 'login' || to.name === 'guide') {
-        next('/')
-      } else {
-        next()
+    const decision = resolvePermissionGuard(to, from, permissions)
+    if (decision.action === 'allow') {
+      next()
+    } else if (decision.action === 'redirect') {
+      if (decision.showDeniedMessage) {
+        Message.error({
+          message: i18n.global.t('app_signIn_permission_denied'),
+        })
       }
-    } else if (from.name === 'login') {
-      //from为login 上一次重定向无权限跳转到 控制台
-      next('/')
+      next(decision.to)
     } else {
       Message.error({
         message: i18n.global.t('app_signIn_permission_denied'),
