@@ -1352,4 +1352,18 @@ export default {
     'Restore selected fields ({count})',
   packages_dag_field_processor_batch_restore_warning:
     'Restoring these fields ({count}) will clear their custom names and visibility settings.',
+  packages_dag_js_new_field_order_title: 'New Field Order',
+  packages_dag_js_new_field_order_tooltip:
+    'Optional. Applies only to fields newly added by this JS node and present in each table output, appending them at the end in this order. Existing source fields and unlisted new fields keep their relative positions. Explicit target node column order takes precedence.',
+  packages_dag_js_new_field_order_placeholder:
+    'Enter a new field name and press Enter',
+  packages_dag_js_new_field_order_add: 'Add',
+  packages_dag_js_new_field_order_empty_tip:
+    'When empty, default ordering applies (new fields are appended in script insertion order).',
+  packages_dag_js_new_field_order_duplicate: 'Duplicate field name: {field}',
+  packages_dag_js_new_field_order_empty_error: 'Field name cannot be empty',
+  packages_dag_js_new_field_order_drag: 'Drag to reorder',
+  packages_dag_js_new_field_order_move_up: 'Move up',
+  packages_dag_js_new_field_order_move_down: 'Move down',
+  packages_dag_js_new_field_order_remove: 'Remove',
 }

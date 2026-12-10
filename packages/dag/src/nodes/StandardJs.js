@@ -96,6 +96,18 @@ export class StandardJs extends NodeType {
                 },
               },
 
+              newFieldOrder: {
+                type: 'array',
+                'x-decorator': 'FormItem',
+                'x-decorator-props': {
+                  feedbackLayout: 'terse',
+                },
+                'x-component': 'JsNewFieldOrder',
+                'x-validator': {
+                  validator: '{{validateJsNewFieldOrder}}',
+                },
+              },
+
               schemaPreview: {
                 type: 'void',
                 'x-component': 'SchemaPreview',

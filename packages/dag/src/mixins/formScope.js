@@ -25,6 +25,7 @@ import { isPlainObj } from '@tap/shared'
 import axios from 'axios'
 import { isEmpty, isEqual, merge } from 'lodash-es'
 import { mapGetters, mapState } from 'vuex'
+import { validateNewFieldOrderList } from '../components/form/js-new-field-order/helper.mjs'
 import {
   createAccessNodeInfoMap,
   getAccessNodeDisplayName,
@@ -1161,6 +1162,19 @@ export default {
           return flag
             ? i18n.t('packages_dag_mixins_formscope_gaiziduanshibi')
             : ''
+        },
+
+        validateJsNewFieldOrder: (value) => {
+          const result = validateNewFieldOrderList(value)
+          if (result.valid) {
+            return ''
+          }
+          if (result.duplicates.length) {
+            return i18n.t('packages_dag_js_new_field_order_duplicate', {
+              field: result.duplicates.join(', '),
+            })
+          }
+          return i18n.t('packages_dag_js_new_field_order_empty_error')
         },
 
         validateTableNames: (value, rule, ctx) => {

@@ -1192,4 +1192,17 @@ export default {
   packages_dag_field_processor_batch_restore: '恢复已选字段（{count} 个）',
   packages_dag_field_processor_batch_restore_warning:
     '恢复这 {count} 个字段将清除它们的自定义名称和屏蔽设置。',
+  packages_dag_js_new_field_order_title: '新增字段排列顺序',
+  packages_dag_js_new_field_order_tooltip:
+    '可选。仅对本节点新增且该表实际输出的字段生效，按以下顺序追加在表末尾；源表已有同名字段与未列入清单的新增字段保持原位。若目标节点已单独保存表列序，以目标节点设置为准。',
+  packages_dag_js_new_field_order_placeholder: '输入新增字段名后按回车添加',
+  packages_dag_js_new_field_order_add: '添加',
+  packages_dag_js_new_field_order_empty_tip:
+    '未配置时保持默认顺序（新增字段按脚本添加顺序排在表末尾）。',
+  packages_dag_js_new_field_order_duplicate: '存在重复字段名：{field}',
+  packages_dag_js_new_field_order_empty_error: '字段名不能为空',
+  packages_dag_js_new_field_order_drag: '拖动调整顺序',
+  packages_dag_js_new_field_order_move_up: '上移',
+  packages_dag_js_new_field_order_move_down: '下移',
+  packages_dag_js_new_field_order_remove: '移除',
 }

@@ -28,6 +28,7 @@ import { computed, reactive, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useStore } from 'vuex'
 import { useDataflowStore } from '../stores/dataflow.store'
+import { validateNewFieldOrderList } from '../components/form/js-new-field-order/helper.mjs'
 import {
   createAccessNodeInfoMap,
   getAccessNodeDisplayName,
@@ -1113,6 +1114,19 @@ export function useFormScope({ canvasRef }) {
         }
       }
       return flag ? t('packages_dag_mixins_formscope_gaiziduanshibi') : ''
+    },
+
+    validateJsNewFieldOrder: (value: unknown) => {
+      const result = validateNewFieldOrderList(value)
+      if (result.valid) {
+        return ''
+      }
+      if (result.duplicates.length) {
+        return t('packages_dag_js_new_field_order_duplicate', {
+          field: result.duplicates.join(', '),
+        })
+      }
+      return t('packages_dag_js_new_field_order_empty_error')
     },
 
     validateTableNames: (value, rule, ctx) => {

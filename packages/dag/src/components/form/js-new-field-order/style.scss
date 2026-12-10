@@ -1,0 +1,100 @@
+.js-new-field-order-collapse {
+  .el-collapse-item__content {
+    padding-bottom: 12px;
+  }
+
+  .js-new-field-order__header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .js-new-field-order__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .js-new-field-order__add {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .js-new-field-order__hint-error {
+    color: var(--el-color-danger);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .js-new-field-order__empty {
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background-color: var(--el-fill-color-lighter);
+  }
+
+  .js-new-field-order__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .js-new-field-order__item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 6px;
+    background-color: var(--el-bg-color);
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+
+    &.is-drag-over {
+      border-color: var(--el-color-primary);
+      background-color: var(--el-color-primary-light-9);
+    }
+
+    &.is-duplicate {
+      border-color: var(--el-color-danger);
+    }
+  }
+
+  .js-new-field-order__drag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--el-text-color-placeholder);
+    cursor: grab;
+    flex-shrink: 0;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  .js-new-field-order__index {
+    min-width: 18px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    flex-shrink: 0;
+  }
+
+  .js-new-field-order__name {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .js-new-field-order__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+}
