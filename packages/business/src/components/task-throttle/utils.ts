@@ -701,3 +701,25 @@ export function resolveThrottleMonitorSizeSeries(
       : undefined,
   }
 }
+
+export function resolveThrottleWaitScopeKeys(
+  phase?: ThrottlePhase | string | null,
+  direction?: 'INPUT' | 'OUTPUT' | string | null,
+): { phaseKey: string; directionKey: string } {
+  const normalizedPhase = String(phase || '').toUpperCase()
+  const normalizedDir = String(direction || '').toUpperCase()
+  return {
+    phaseKey:
+      normalizedPhase === 'FULL'
+        ? 'packages_business_task_throttle_chg_phase_tag_full'
+        : normalizedPhase === 'CDC'
+          ? 'packages_business_task_throttle_chg_phase_tag_cdc'
+          : '',
+    directionKey:
+      normalizedDir === 'INPUT'
+        ? 'packages_business_task_throttle_direction_input'
+        : normalizedDir === 'OUTPUT'
+          ? 'packages_business_task_throttle_direction_output'
+          : '',
+  }
+}

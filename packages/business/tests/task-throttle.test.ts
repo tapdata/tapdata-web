@@ -16,6 +16,7 @@ import {
   policyViewToDraft,
   resolveThrottleBadgeState,
   resolveThrottleMonitorSizeSeries,
+  resolveThrottleWaitScopeKeys,
   validateCdcSampleInterval,
   validateThrottleDraft,
 } from '../src/components/task-throttle/utils.ts'
@@ -678,4 +679,19 @@ test('extractTaskThrottleConflict handles RequestClient response body, AxiosErro
     extractTaskThrottleConflict({ code: 'OTHER_ERROR', message: 'fail' }),
     null,
   )
+})
+
+test('resolveThrottleWaitScopeKeys maps FULL/CDC and INPUT/OUTPUT to localized i18n keys', () => {
+  assert.deepEqual(resolveThrottleWaitScopeKeys('FULL', 'INPUT'), {
+    phaseKey: 'packages_business_task_throttle_chg_phase_tag_full',
+    directionKey: 'packages_business_task_throttle_direction_input',
+  })
+  assert.deepEqual(resolveThrottleWaitScopeKeys('CDC', 'OUTPUT'), {
+    phaseKey: 'packages_business_task_throttle_chg_phase_tag_cdc',
+    directionKey: 'packages_business_task_throttle_direction_output',
+  })
+  assert.deepEqual(resolveThrottleWaitScopeKeys('UNKNOWN', null), {
+    phaseKey: '',
+    directionKey: '',
+  })
 })

@@ -2066,4 +2066,27 @@ export default {
     '未能確認目前任務限速策略版本，請重新整理後再儲存限速設定。',
   packages_business_task_throttle_partial_save_warn:
     '基本設定已儲存，但限速策略儲存失敗，請檢查後單獨儲存或重試。',
+  packages_business_task_throttle_qps_unit: '事件/s',
+  packages_business_task_throttle_direction_input: '輸入',
+  packages_business_task_throttle_direction_output: '輸出',
+  packages_business_task_throttle_metrics_btn: '統計口徑',
+  packages_business_task_throttle_metrics_dialog_title: '統計口徑',
+  packages_business_task_throttle_metrics_dialog_subtitle:
+    '估算同步資料速率（MB/s） · 計量版本：{version}',
+  packages_business_task_throttle_metrics_col_metric: '指標',
+  packages_business_task_throttle_metrics_col_formula: '計算方式',
+  packages_business_task_throttle_metrics_full_name: '全量資料速率',
+  packages_business_task_throttle_metrics_full_desc:
+    '同一張表的每批資料取首條業務事件，以其 event-v1 大小乘以本批條數估算整批大小。',
+  packages_business_task_throttle_metrics_cdc_name: '增量資料速率',
+  packages_business_task_throttle_metrics_cdc_desc:
+    '按表與新增、更新、刪除操作分類快取事件樣本均值；各類均值乘以對應事件數相加，輸入與輸出各自獨立估算，採樣間隔可在系統設定調整。',
+  packages_business_task_throttle_metrics_qps_name: 'QPS',
+  packages_business_task_throttle_metrics_qps_desc:
+    '每秒同步的實際業務事件數（INSERT / UPDATE / DELETE 每條計 1）。關閉限速後仍持續統計。',
+  packages_business_task_throttle_metrics_rank_name: '速率排行',
+  packages_business_task_throttle_metrics_rank_desc:
+    '以選定視窗內估算位元組總量除以有效覆蓋時長，同口徑有效覆蓋率達 90% 才入榜；正常上報的 0 速率計為有效零值，缺測與時鐘未對齊時段自動剔除。',
+  packages_business_task_throttle_metrics_dialog_footnote:
+    '速率按壓縮前的任務事件大小估算，1 MB = 1,000,000 位元組；機房出口實際網路流量以網路側測量為準。',
 }

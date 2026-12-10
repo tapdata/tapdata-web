@@ -2301,4 +2301,27 @@ export default {
     'Unable to confirm current throttling policy version. Refresh and try saving again.',
   packages_business_task_throttle_partial_save_warn:
     'Base settings were saved, but the throttling policy failed to save. Fix or retry saving it separately.',
+  packages_business_task_throttle_qps_unit: 'events/s',
+  packages_business_task_throttle_direction_input: 'Input',
+  packages_business_task_throttle_direction_output: 'Output',
+  packages_business_task_throttle_metrics_btn: 'Metric Definition',
+  packages_business_task_throttle_metrics_dialog_title: 'Metric Definition',
+  packages_business_task_throttle_metrics_dialog_subtitle:
+    'Estimated Sync Data Rate (MB/s) · Meter Version: {version}',
+  packages_business_task_throttle_metrics_col_metric: 'Metric',
+  packages_business_task_throttle_metrics_col_formula: 'Calculation',
+  packages_business_task_throttle_metrics_full_name: 'Full Sync Data Rate',
+  packages_business_task_throttle_metrics_full_desc:
+    'Estimates each table batch by multiplying the first business event event-v1 size by the batch record count.',
+  packages_business_task_throttle_metrics_cdc_name: 'CDC Data Rate',
+  packages_business_task_throttle_metrics_cdc_desc:
+    'Caches average event sizes per table and DML type (INSERT/UPDATE/DELETE) and sums per-group estimates independently for input and output; refresh interval is configurable in System Settings.',
+  packages_business_task_throttle_metrics_qps_name: 'QPS',
+  packages_business_task_throttle_metrics_qps_desc:
+    'Actual business events processed per second (1 per INSERT/UPDATE/DELETE). Continues metering even when throttling is disabled.',
+  packages_business_task_throttle_metrics_rank_name: 'Data Rate Ranking',
+  packages_business_task_throttle_metrics_rank_desc:
+    'Divides total estimated bytes by valid covered seconds in the selected window; requires at least 90% same-version coverage. Idle 0 rates count as valid zero, while missing or clock-unaligned windows are excluded.',
+  packages_business_task_throttle_metrics_dialog_footnote:
+    'Rates estimate uncompressed task event size using 1 MB = 1,000,000 bytes; actual data-center egress bandwidth is measured at the network layer.',
 }

@@ -600,7 +600,9 @@ export default {
           win.location.reload()
         }
 
-        win.openTime = Date.now()
+        if (win) {
+          win.openTime = Date.now()
+        }
       } else {
         this.$router.push(route)
       }

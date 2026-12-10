@@ -3183,6 +3183,7 @@ export default {
   dashboard_odh_window_1h: 'Last 1h',
   dashboard_odh_task_type: 'Task Type',
   dashboard_odh_coverage: 'Coverage',
+  dashboard_odh_valid_zero: 'Valid zero',
   dashboard_odh_data_rate_rule:
     'Ranks authorized tasks on {version} with >= {pct}% valid coverage regardless of throttle state. Excludes accumulating, missing, or unaligned windows.',
   dashboard_odh_data_rate_excluded_title: 'Excluded Tasks ({count})',

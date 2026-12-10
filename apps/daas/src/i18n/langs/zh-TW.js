@@ -3004,6 +3004,7 @@ export default {
   dashboard_odh_window_1h: '最近 1 小時',
   dashboard_odh_task_type: '任務類型',
   dashboard_odh_coverage: '有效覆蓋率',
+  dashboard_odh_valid_zero: '有效零值',
   dashboard_odh_data_rate_rule:
     '僅納入同口徑新版估算（{version}）且有效覆蓋率 ≥ {pct}% 的有權限任務；開關限速皆參評。樣本積累、缺測與時鐘未對齊時段自動剔除。',
   dashboard_odh_data_rate_excluded_title: '未入榜任務說明 ({count})',

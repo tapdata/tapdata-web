@@ -13,6 +13,7 @@ import { useI18n } from '@tap/i18n'
 import dayjs from 'dayjs'
 import { ElMessage } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import TaskThrottleMetricsDialog from './TaskThrottleMetricsDialog.vue'
 import {
   createDefaultThrottleDraft,
   draftToUpdateRequest,
@@ -92,6 +93,7 @@ const validationErrors = ref<ThrottleValidationError[]>([])
 const fetchedOverview = ref<LogCollectorThrottleOverviewView | null>(null)
 
 const stopDialogVisible = ref(false)
+const metricsDialogVisible = ref(false)
 const stopSubmitting = ref(false)
 const stopForm = ref({
   evidenceRef: '',
@@ -836,9 +838,20 @@ defineExpose({
       <div class="flex flex-column gap-3">
         <!-- 顶部规则说明 + 生效状态胶囊 -->
         <div class="throttle-top-bar">
-          <span class="throttle-top-note">
-            {{ t('packages_business_task_throttle_direction_note') }}
-          </span>
+          <div class="throttle-top-note">
+            <span>{{
+              t('packages_business_task_throttle_direction_note')
+            }}</span>
+            <el-button
+              text
+              type="primary"
+              size="small"
+              class="throttle-metrics-link"
+              @click="metricsDialogVisible = true"
+            >
+              {{ t('packages_business_task_throttle_metrics_btn') }}
+            </el-button>
+          </div>
           <el-tag
             :type="statusSummary.type"
             size="small"
@@ -1093,7 +1106,9 @@ defineExpose({
                   @input="clearPhaseErrors(phase, 'eventsPerSec')"
                   @blur="validateField(phase, 'eventsPerSec')"
                 >
-                  <template #append>/s</template>
+                  <template #append>
+                    {{ t('packages_business_task_throttle_qps_unit') }}
+                  </template>
                 </el-input>
               </div>
               <div
@@ -1295,6 +1310,7 @@ defineExpose({
         </el-button>
       </template>
     </el-dialog>
+    <TaskThrottleMetricsDialog v-model="metricsDialogVisible" />
   </div>
 </template>
 
@@ -1319,6 +1335,14 @@ defineExpose({
   font-size: 12px;
   line-height: 1.5;
   color: #606266;
+}
+
+.throttle-metrics-link {
+  padding: 0 2px;
+  height: auto;
+  margin-left: 4px;
+  vertical-align: baseline;
+  font-size: 12px;
 }
 
 .throttle-status-tag {
@@ -1458,7 +1482,7 @@ defineExpose({
   }
 
   :deep(.el-input-group__append) {
-    min-width: 54px;
+    min-width: 66px;
     padding: 0 8px;
     justify-content: center;
     font-size: 12px;

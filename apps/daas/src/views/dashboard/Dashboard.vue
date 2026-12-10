@@ -21,6 +21,7 @@ import { fetchWorkers, getProcessInfo } from '@tap/api/src/core/workers'
 import { withPassiveAsync } from '@tap/api/src/request'
 import PageContainer from '@tap/business/src/components/PageContainer.vue'
 import TaskThrottleBadge from '@tap/business/src/components/task-throttle/TaskThrottleBadge.vue'
+import TaskThrottleMetricsDialog from '@tap/business/src/components/task-throttle/TaskThrottleMetricsDialog.vue'
 import { THROTTLE_METER_VERSION } from '@tap/business/src/components/task-throttle/utils'
 import Chart from '@tap/component/src/chart/Chart.vue'
 import CountUp from '@tap/component/src/CountUp.vue'
@@ -126,6 +127,7 @@ const dataRateWindowOptions = computed(() => [
 const dataRateRanking = ref<TaskThrottleRankingResponse | null>(null)
 const dataRateLoading = ref(false)
 const dataRateError = ref(false)
+const throttleMetricsDialogVisible = ref(false)
 let dataRateRequestSeq = 0
 
 // Cluster / Agent data
@@ -1406,6 +1408,12 @@ onBeforeUnmount(() => {
                       </td>
                       <td class="text-end font-mono">
                         {{ `${Math.round((item.coverageRatio ?? 0) * 100)}%` }}
+                        <span
+                          v-if="Number(item.estimatedMbPerSec ?? 0) === 0"
+                          class="text-secondary fs-8 ml-1"
+                        >
+                          · {{ t('dashboard_odh_valid_zero') }}
+                        </span>
                       </td>
                     </tr>
                   </tbody>
@@ -1435,17 +1443,33 @@ onBeforeUnmount(() => {
                 :description="t('dashboard_odh_no_task_data')"
                 :image-size="60"
               />
-              <div class="mt-3 fs-8 text-secondary">
-                {{
-                  t('dashboard_odh_data_rate_rule', {
-                    version:
-                      dataRateRanking?.meterVersion || THROTTLE_METER_VERSION,
-                    pct: Math.round(
-                      (dataRateRanking?.minCoverageRatio ?? 0.9) * 100,
-                    ),
-                  })
-                }}
+              <div
+                class="mt-3 flex justify-content-between align-items-center gap-2 flex-wrap fs-8 text-secondary"
+              >
+                <span>
+                  {{
+                    t('dashboard_odh_data_rate_rule', {
+                      version:
+                        dataRateRanking?.meterVersion || THROTTLE_METER_VERSION,
+                      pct: Math.round(
+                        (dataRateRanking?.minCoverageRatio ?? 0.9) * 100,
+                      ),
+                    })
+                  }}
+                </span>
+                <el-button
+                  text
+                  type="primary"
+                  size="small"
+                  class="p-0 h-auto"
+                  @click="throttleMetricsDialogVisible = true"
+                >
+                  {{ t('packages_business_task_throttle_metrics_btn') }}
+                </el-button>
               </div>
+              <TaskThrottleMetricsDialog
+                v-model="throttleMetricsDialogVisible"
+              />
               <el-collapse
                 v-if="dataRateRanking?.excluded?.length"
                 class="mt-2"
@@ -1464,7 +1488,16 @@ onBeforeUnmount(() => {
                       :key="ex.taskId"
                       class="flex justify-content-between"
                     >
-                      <span>{{ ex.taskName || ex.taskId }}</span>
+                      <a
+                        class="color-primary cursor-pointer text-decoration-none"
+                        @click="
+                          goToMonitor({
+                            taskId: ex.taskId,
+                            syncType: ex.taskKind,
+                          })
+                        "
+                        >{{ ex.taskName || ex.taskId }}</a
+                      >
                       <span>
                         {{ excludedReasonLabel(ex.reason) }} ({{
                           `${Math.round((ex.coverageRatio ?? 0) * 100)}%`

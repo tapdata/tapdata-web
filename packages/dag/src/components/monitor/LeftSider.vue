@@ -16,11 +16,13 @@ import {
 import { withPassive } from '@tap/api/src/request'
 import LogCollectorThrottleOverview from '@tap/business/src/components/task-throttle/LogCollectorThrottleOverview.vue'
 import TaskThrottleBadge from '@tap/business/src/components/task-throttle/TaskThrottleBadge.vue'
+import TaskThrottleMetricsDialog from '@tap/business/src/components/task-throttle/TaskThrottleMetricsDialog.vue'
 import {
   buildThrottleLimitSeries,
   formatMbPerSec,
   normalizeThrottleTaskKind,
   resolveThrottleMonitorSizeSeries,
+  resolveThrottleWaitScopeKeys,
   THROTTLE_METER_VERSION,
   type ThrottleMonitorRateMode,
 } from '@tap/business/src/components/task-throttle/utils'
@@ -181,6 +183,21 @@ function throttleLogStatusLabel(status?: LogPositionStatus | null): string {
     default:
       return t('packages_business_task_throttle_log_normal')
   }
+}
+
+const throttleMetricsDialogVisible = ref(false)
+
+function formatWaitScopeLabel(
+  phase?: ThrottlePhase | string | null,
+  direction?: string | null,
+): string {
+  const { phaseKey, directionKey } = resolveThrottleWaitScopeKeys(
+    phase,
+    direction,
+  )
+  const phaseText = phaseKey ? t(phaseKey) : phase || '-'
+  const dirText = directionKey ? t(directionKey) : direction || '-'
+  return `${phaseText} · ${dirText}`
 }
 
 function formatAppliedLimitLine(phase: ThrottlePhase): string {
@@ -1236,15 +1253,26 @@ onMounted(() => {
               compact
             />
           </div>
-          <ElButton
-            text
-            type="primary"
-            size="small"
-            class="throttle-sider-action"
-            @click="emit('openThrottleChanges')"
-          >
-            {{ $t('packages_dag_task_throttle_view_changes') }}
-          </ElButton>
+          <div class="flex align-center gap-1 shrink-0">
+            <ElButton
+              text
+              type="primary"
+              size="small"
+              class="throttle-sider-action"
+              @click="throttleMetricsDialogVisible = true"
+            >
+              {{ $t('packages_business_task_throttle_metrics_btn') }}
+            </ElButton>
+            <ElButton
+              text
+              type="primary"
+              size="small"
+              class="throttle-sider-action"
+              @click="emit('openThrottleChanges')"
+            >
+              {{ $t('packages_dag_task_throttle_view_changes') }}
+            </ElButton>
+          </div>
         </div>
 
         <div class="throttle-sider-kv mb-2">
@@ -1315,7 +1343,7 @@ onMounted(() => {
             class="throttle-sider-kv"
           >
             <span class="font-color-light">
-              {{ waitItem.phase }} / {{ waitItem.direction }}
+              {{ formatWaitScopeLabel(waitItem.phase, waitItem.direction) }}
             </span>
             <span class="font-color-dark">
               {{ throttleWaitReasonLabel(waitItem.waitReason) }} ·
@@ -1353,6 +1381,7 @@ onMounted(() => {
         v-if="dataflow.syncType === 'logCollector'"
         :overview="logCollectorOverview"
       />
+      <TaskThrottleMetricsDialog v-model="throttleMetricsDialogVisible" />
 
       <div class="info-box">
         <div class="flex justify-content-between mb-2">
