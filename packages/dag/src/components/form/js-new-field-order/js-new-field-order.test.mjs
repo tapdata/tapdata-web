@@ -5,9 +5,15 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   addFieldName,
+  addFieldNames,
+  extractFieldNamesFromScript,
+  hasRecordPrefix,
   moveField,
   normalizeFieldOrderList,
+  parseFieldInput,
   removeFieldAt,
+  stripRecordPrefix,
+  stripRecordPrefixInList,
   updateFieldName,
   validateNewFieldOrderList,
 } from './helper.mjs'
@@ -33,6 +39,77 @@ test('addFieldName appends trimmed field names and rejects empty or duplicate na
   const empty = addFieldName(res.list, '   ')
   assert.equal(empty.ok, false)
   assert.equal(empty.reason, 'empty')
+})
+
+test('addFieldNames supports comma/newline batch input while skipping duplicates', () => {
+  assert.deepEqual(parseFieldInput(' cf40, cf41，cf39;\n  extra_1 \r\n'), [
+    'cf40',
+    'cf41',
+    'cf39',
+    'extra_1',
+  ])
+
+  const batch = addFieldNames(['cf40'], 'cf40, cf41，cf39\ncf41')
+  assert.equal(batch.ok, true)
+  assert.deepEqual(batch.added, ['cf41', 'cf39'])
+  assert.deepEqual(batch.skippedDuplicates, ['cf40', 'cf41'])
+  assert.deepEqual(batch.list, ['cf40', 'cf41', 'cf39'])
+
+  const allDup = addFieldNames(['cf40', 'cf41'], 'cf40, cf41')
+  assert.equal(allDup.ok, false)
+  assert.equal(allDup.reason, 'duplicate')
+  assert.deepEqual(allDup.list, ['cf40', 'cf41'])
+})
+
+test('extractFieldNamesFromScript extracts top-level record assignments in order and ignores comments/comparisons', () => {
+  const script = `function process(record){
+    // record.commented_out = 1;
+    /* record.block_comment = 2; */
+    if (record.status === 1 || record.flag == 0) {
+      record.cdc_create_time = '2026-12-01';
+    }
+    record['cdc_update_time'] = '2026-12-10';
+    record["is_delete"] = 0;
+    record.cdc_create_time = 'updated';
+    return record;
+  }`
+  assert.deepEqual(extractFieldNamesFromScript(script), [
+    'cdc_create_time',
+    'cdc_update_time',
+    'is_delete',
+  ])
+
+  const customParam = `function process(row){
+    row.cf40 = 1;
+    row.cf41 = 2;
+    row.cf39 = 3;
+    return row;
+  }`
+  assert.deepEqual(extractFieldNamesFromScript(customParam), [
+    'cf40',
+    'cf41',
+    'cf39',
+  ])
+  assert.deepEqual(extractFieldNamesFromScript(''), [])
+})
+
+test('record prefix detection and stripping cleans accidental record.xxx entries', () => {
+  assert.equal(hasRecordPrefix('record.cf40'), true)
+  assert.equal(hasRecordPrefix('  record.cdc_create_time '), true)
+  assert.equal(hasRecordPrefix('cf40'), false)
+  assert.equal(hasRecordPrefix('record.'), false)
+
+  assert.equal(stripRecordPrefix(' record.cf40 '), 'cf40')
+  assert.equal(stripRecordPrefix('cf40'), 'cf40')
+  assert.deepEqual(
+    stripRecordPrefixInList([
+      'record.cf40',
+      'record.cf41',
+      'cf40',
+      'record.cf39',
+    ]),
+    ['cf40', 'cf41', 'cf39'],
+  )
 })
 
 test('moveField, updateFieldName and removeFieldAt reorder and mutate list safely', () => {

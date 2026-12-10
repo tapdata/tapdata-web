@@ -11,14 +11,24 @@ export interface AddFieldNameResult {
   list: string[]
 }
 
+export interface AddFieldNamesResult extends AddFieldNameResult {
+  added: string[]
+  skippedDuplicates: string[]
+}
+
 export function normalizeFieldOrderList(value: unknown): string[]
 export function validateNewFieldOrderList(
   value: unknown,
 ): FieldOrderValidationResult
+export function parseFieldInput(rawInput: unknown): string[]
 export function addFieldName(
   list: unknown,
   rawName: unknown,
 ): AddFieldNameResult
+export function addFieldNames(
+  list: unknown,
+  rawInput: unknown,
+): AddFieldNamesResult
 export function updateFieldName(
   list: unknown,
   index: number,
@@ -30,3 +40,7 @@ export function moveField(
   fromIndex: number,
   toIndex: number,
 ): string[]
+export function hasRecordPrefix(name: unknown): boolean
+export function stripRecordPrefix(name: unknown): string
+export function stripRecordPrefixInList(list: unknown): string[]
+export function extractFieldNamesFromScript(script: unknown): string[]

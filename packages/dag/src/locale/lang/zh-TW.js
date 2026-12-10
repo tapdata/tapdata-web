@@ -1161,8 +1161,20 @@ export default {
   packages_dag_js_new_field_order_title: '新增字段排列順序',
   packages_dag_js_new_field_order_tooltip:
     '可選。僅對本節點新增且該表實際輸出的字段生效，按以下順序追加在表末尾；源表已有同名字段與未列入清單的新增字段保持原位。若目標節點已單獨儲存表列序，以目標節點設定為準。',
-  packages_dag_js_new_field_order_placeholder: '輸入新增字段名後按 Enter 添加',
+  packages_dag_js_new_field_order_placeholder:
+    '輸入字段名（如 cdc_create_time，不含 record.），按 Enter 添加',
   packages_dag_js_new_field_order_add: '添加',
+  packages_dag_js_new_field_order_extract: '從腳本提取',
+  packages_dag_js_new_field_order_clear: '清空',
+  packages_dag_js_new_field_order_extract_empty:
+    '未在腳本中識別到新增字段（支援 record.xxx = 賦值），請手動輸入。',
+  packages_dag_js_new_field_order_extract_all_exist:
+    '腳本中的字段均已在排序列表中。',
+  packages_dag_js_new_field_order_extract_added:
+    '已從腳本提取並追加 {count} 個字段。',
+  packages_dag_js_new_field_order_prefix_warning:
+    '偵測到 record. 前綴，字段名通常不含 record.',
+  packages_dag_js_new_field_order_strip_prefix: '去掉前綴',
   packages_dag_js_new_field_order_empty_tip:
     '未設定時保持預設順序（新增字段按腳本添加順序排在表末尾）。',
   packages_dag_js_new_field_order_duplicate: '存在重複字段名：{field}',

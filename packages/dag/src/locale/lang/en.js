@@ -1356,8 +1356,19 @@ export default {
   packages_dag_js_new_field_order_tooltip:
     'Optional. Applies only to fields newly added by this JS node and present in each table output, appending them at the end in this order. Existing source fields and unlisted new fields keep their relative positions. Explicit target node column order takes precedence.',
   packages_dag_js_new_field_order_placeholder:
-    'Enter a new field name and press Enter',
+    'Enter field name (e.g. cdc_create_time, without record.)',
   packages_dag_js_new_field_order_add: 'Add',
+  packages_dag_js_new_field_order_extract: 'Extract from script',
+  packages_dag_js_new_field_order_clear: 'Clear',
+  packages_dag_js_new_field_order_extract_empty:
+    'No field assignments (e.g. record.xxx = ...) found in script.',
+  packages_dag_js_new_field_order_extract_all_exist:
+    'All fields extracted from script are already in the list.',
+  packages_dag_js_new_field_order_extract_added:
+    'Extracted and added {count} field(s) from script.',
+  packages_dag_js_new_field_order_prefix_warning:
+    'Detected "record." prefix; field names usually omit "record.".',
+  packages_dag_js_new_field_order_strip_prefix: 'Remove prefix',
   packages_dag_js_new_field_order_empty_tip:
     'When empty, default ordering applies (new fields are appended in script insertion order).',
   packages_dag_js_new_field_order_duplicate: 'Duplicate field name: {field}',

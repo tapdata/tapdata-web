@@ -1195,8 +1195,20 @@ export default {
   packages_dag_js_new_field_order_title: '新增字段排列顺序',
   packages_dag_js_new_field_order_tooltip:
     '可选。仅对本节点新增且该表实际输出的字段生效，按以下顺序追加在表末尾；源表已有同名字段与未列入清单的新增字段保持原位。若目标节点已单独保存表列序，以目标节点设置为准。',
-  packages_dag_js_new_field_order_placeholder: '输入新增字段名后按回车添加',
+  packages_dag_js_new_field_order_placeholder:
+    '输入字段名（如 cdc_create_time，不含 record.），回车添加',
   packages_dag_js_new_field_order_add: '添加',
+  packages_dag_js_new_field_order_extract: '从脚本提取',
+  packages_dag_js_new_field_order_clear: '清空',
+  packages_dag_js_new_field_order_extract_empty:
+    '未在脚本中识别到新增字段（支持 record.xxx = 赋值），请手动输入。',
+  packages_dag_js_new_field_order_extract_all_exist:
+    '脚本中的字段均已在排序列表中。',
+  packages_dag_js_new_field_order_extract_added:
+    '已从脚本提取并追加 {count} 个字段。',
+  packages_dag_js_new_field_order_prefix_warning:
+    '检测到 record. 前缀，字段名通常不含 record.',
+  packages_dag_js_new_field_order_strip_prefix: '去掉前缀',
   packages_dag_js_new_field_order_empty_tip:
     '未配置时保持默认顺序（新增字段按脚本添加顺序排在表末尾）。',
   packages_dag_js_new_field_order_duplicate: '存在重复字段名：{field}',
