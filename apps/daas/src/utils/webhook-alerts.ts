@@ -10,9 +10,7 @@ export interface PermissionItem {
 export interface GuardRouteLike {
   name?: string | symbol | null
   path?: string
-  meta?: {
-    code?: string
-  }
+  meta?: Record<PropertyKey, unknown>
   matched?: readonly { name?: string | symbol | null }[]
 }
 
