@@ -22,10 +22,17 @@ const success = {
   transformId: '1796952000450',
   modelVersion: '1796952000450',
 }
+const snapshot = {
+  operationId: success.operationId,
+  modelVersion: success.modelVersion,
+  model: { name: 'same_model', fields: [{ field_name: 'customer_id' }] },
+}
+const published = { ...success, model: snapshot.model }
 
-function setup({ post, get } = {}) {
+function setup({ post, get, getModel } = {}) {
   const submissions = []
   const polls = []
+  const reads = []
   let now = 0
   const module = { exports: {} }
   const dependencies = {
@@ -37,6 +44,12 @@ function setup({ post, get } = {}) {
       getFileSchemaRefreshStatus(taskId, nodeId, operation) {
         polls.push({ taskId, nodeId, operation })
         return get ? Promise.resolve().then(get) : Promise.resolve(success)
+      },
+      getFileSchemaRefreshModel(taskId, nodeId, operation) {
+        reads.push({ taskId, nodeId, operation })
+        return getModel
+          ? Promise.resolve().then(getModel)
+          : Promise.resolve(snapshot)
       },
     },
     '@tap/shared': { uuid: () => receipt.requestId },
@@ -54,6 +67,7 @@ function setup({ post, get } = {}) {
   return {
     submissions,
     polls,
+    reads,
     refresh: (isCurrent = () => true) =>
       module.exports.refreshFileSchema(
         'task-1',
@@ -64,10 +78,19 @@ function setup({ post, get } = {}) {
   }
 }
 
-test('polls the submitted operation through pending and running to success', async () => {
+test('reads the published snapshot after the submitted operation succeeds', async () => {
   const states = [receipt, { ...receipt, status: 'RUNNING' }, success]
-  const { refresh, submissions, polls } = setup({ get: () => states.shift() })
-  assert.deepEqual(await refresh(), success)
+  const { refresh, submissions, polls, reads } = setup({
+    get: () => states.shift(),
+    getModel() {
+      assert.equal(states.length, 0)
+      return snapshot
+    },
+  })
+  assert.deepEqual(await refresh(), published)
+  assert.deepEqual(reads, [
+    { taskId: 'task-1', nodeId: 'node-2', operation: receipt },
+  ])
   assert.deepEqual(submissions, [
     {
       taskId: 'task-1',
@@ -97,7 +120,7 @@ test('reuses the same request and version after an ambiguous network error', asy
       return { ...receipt, status: 'SUCCEEDED' }
     },
   })
-  assert.deepEqual(await refresh(), success)
+  assert.deepEqual(await refresh(), published)
   assert.equal(submissions.length, 2)
   assert.equal(submissions[0].request, submissions[1].request)
 })
@@ -125,9 +148,10 @@ test('stops polling at a failed or superseded operation', async () => {
     ['SUPERSEDED', 'TASK_VERSION_CHANGED'],
   ]) {
     const terminal = { ...receipt, status, errorCode }
-    const { refresh, polls } = setup({ get: () => terminal })
+    const { refresh, polls, reads } = setup({ get: () => terminal })
     assert.deepEqual(await refresh(), terminal)
     assert.equal(polls.length, 1)
+    assert.equal(reads.length, 0)
   }
 })
 
@@ -157,4 +181,42 @@ test('discards an in-flight result when the selected file configuration changes'
 test('ends polling if the operation fails to reach a terminal state', async () => {
   const { refresh } = setup({ get: () => receipt })
   await assert.rejects(refresh, /timed out/)
+})
+
+test('rejects a snapshot for a different operation or model version', async () => {
+  for (const model of [
+    { ...snapshot, operationId: 'wrong-operation' },
+    { ...snapshot, modelVersion: 'newer-model' },
+  ]) {
+    const { refresh } = setup({ getModel: () => model })
+    await assert.rejects(refresh, /Mismatched published/)
+  }
+})
+
+test('surfaces unavailable or empty snapshots without returning a model', async () => {
+  const unavailable = Object.assign(new Error('Snapshot unavailable'), {
+    response: { status: 409, data: { code: 'REFRESH_MODEL_UNAVAILABLE' } },
+  })
+  const failed = setup({
+    getModel() {
+      throw unavailable
+    },
+  })
+  await assert.rejects(failed.refresh, (reason) => reason === unavailable)
+  const empty = setup({
+    getModel: () => ({ ...snapshot, model: { fields: [] } }),
+  })
+  await assert.rejects(empty.refresh, /Empty published/)
+})
+
+test('discards the snapshot if the node changes during model retrieval', async () => {
+  let isCurrent = true
+  const { refresh, reads } = setup({
+    getModel() {
+      isCurrent = false
+      return snapshot
+    },
+  })
+  assert.equal(await refresh(() => isCurrent), undefined)
+  assert.equal(reads.length, 1)
 })

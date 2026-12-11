@@ -2,8 +2,8 @@ import { LifeCycleTypes } from '@formily/core'
 import { action } from '@formily/reactive'
 import { fetchDatabaseTypeByPdkHash } from '@tap/api/src/core/database-types'
 import {
-  getNodeSchema,
   getNodeSchemaPage,
+  type SchemaData,
 } from '@tap/api/src/core/metadata-instances'
 import { refreshTaskSchema } from '@tap/api/src/core/task'
 import VIcon from '@tap/component/src/base/VIcon.vue'
@@ -106,7 +106,10 @@ export const SchemaPreview = defineComponent({
 
     const tableName = ref(form.values.tableName || form.values.name)
     const schemaData = ref({})
-    const loadSchema = async (isCurrent?: () => boolean) => {
+    const loadSchema = async (published?: {
+      model: SchemaData
+      isCurrent: () => boolean
+    }) => {
       const version = ++schemaLoadVersion
       const isLatestLoad = () => !unmounted && version === schemaLoadVersion
       loading.value = true
@@ -125,19 +128,28 @@ export const SchemaPreview = defineComponent({
         pageSize: 20,
       }
       try {
-        const schemas = isCurrent
-          ? await getNodeSchema(params.nodeId, params.fields)
-          : (await getNodeSchemaPage(params)).items
-        const [schema = {}] = schemas ?? []
+        const schema = published
+          ? {
+              ...published.model,
+              constraints: published.model.constraints ?? [],
+              indices: published.model.indices ?? [],
+              partitionInfo: {
+                ...published.model.partitionInfo,
+                partitionFields:
+                  published.model.partitionInfo?.partitionFields ?? [],
+              },
+              findPossibleDataTypes:
+                published.model.findPossibleDataTypes ?? {},
+            }
+          : ((await getNodeSchemaPage(params)).items?.[0] ?? {})
 
         if (
           !isLatestLoad() ||
-          (isCurrent ? !isCurrent() : refreshing.value && isFileSource())
+          (published
+            ? !published.isCurrent()
+            : refreshing.value && isFileSource())
         ) {
           return
-        }
-        if (isCurrent && !schema.fields?.length) {
-          throw new Error('Empty file schema')
         }
 
         tableName.value =
@@ -174,7 +186,7 @@ export const SchemaPreview = defineComponent({
           }
         }
       } catch (error) {
-        if (isCurrent) throw error
+        if (published) throw error
         console.error('Failed to load schema:', error)
       } finally {
         if (isLatestLoad()) {
@@ -420,7 +432,10 @@ export const SchemaPreview = defineComponent({
           if (!operation) return
           if (operation.status === 'SUCCEEDED') {
             scheduleLoadSchema.cancel()
-            await loadSchema(canRefresh)
+            await loadSchema({
+              model: operation.model,
+              isCurrent: canRefresh,
+            })
           } else if (operation.errorCode === 'TASK_VERSION_CHANGED') {
             ElMessage.warning(taskVersionChanged())
           } else if (operation.status === 'SUPERSEDED') {

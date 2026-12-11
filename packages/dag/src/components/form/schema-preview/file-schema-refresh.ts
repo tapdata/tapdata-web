@@ -1,4 +1,5 @@
 import {
+  getFileSchemaRefreshModel,
   getFileSchemaRefreshStatus,
   startFileSchemaRefresh,
 } from '@tap/api/src/core/task'
@@ -42,11 +43,31 @@ export async function refreshFileSchema(
       throw new Error('Mismatched file schema refresh operation')
     }
     switch (operation.status) {
-      case 'SUCCEEDED':
+      case 'SUCCEEDED': {
         if (!operation.transformId || !operation.modelVersion) {
           throw new Error('Missing published file schema version')
         }
-        return operation
+        const snapshot = await getFileSchemaRefreshModel(
+          taskId,
+          nodeId,
+          receipt,
+        )
+        if (!isCurrent()) return
+        if (
+          !snapshot ||
+          snapshot.operationId !== operation.operationId ||
+          snapshot.modelVersion !== operation.modelVersion
+        ) {
+          throw new Error('Mismatched published file schema')
+        }
+        if (
+          !Array.isArray(snapshot.model?.fields) ||
+          !snapshot.model.fields.length
+        ) {
+          throw new Error('Empty published file schema')
+        }
+        return { ...operation, model: snapshot.model }
+      }
       case 'FAILED':
       case 'SUPERSEDED':
         return operation
