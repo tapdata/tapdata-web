@@ -1,19 +1,20 @@
+import { LifeCycleTypes } from '@formily/core'
 import { action } from '@formily/reactive'
 import { fetchDatabaseTypeByPdkHash } from '@tap/api/src/core/database-types'
 import {
-  getNodeSchema,
   getNodeSchemaPage,
+  type SchemaData,
 } from '@tap/api/src/core/metadata-instances'
-import { getTaskById, refreshTaskSchema } from '@tap/api/src/core/task'
+import { refreshTaskSchema } from '@tap/api/src/core/task'
 import VIcon from '@tap/component/src/base/VIcon.vue'
 import { IconButton } from '@tap/component/src/icon-button'
 import { mapFieldsData, useField, useForm } from '@tap/form'
 import { getUpdateConditionFields } from '@tap/form/src/components/field-select/FieldSelect'
 import { computed as reactiveComputed } from '@tap/form/src/shared/reactive'
 import { useI18n } from '@tap/i18n'
-import { debounce, isEqual } from 'lodash-es'
+import { isAxiosError } from 'axios'
+import { cloneDeep, debounce, isEqual } from 'lodash-es'
 import { computed, defineComponent, onUnmounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
 import { useSchemaEffect } from '../../../hooks/useAfterTaskSaved'
 import { useDataflowStore } from '../../../stores/dataflow.store'
 import {
@@ -23,10 +24,7 @@ import {
 } from '../../../util'
 import FieldRuleDialog from '../field-inference/Dialog.vue'
 import FieldList from '../field-inference/List.vue'
-import {
-  discoverFileModel,
-  waitForFileModelTransform,
-} from '../load-schema-tree/file-model'
+import { refreshFileSchema } from './file-schema-refresh'
 import './style.scss'
 
 export const SchemaPreview = defineComponent({
@@ -34,12 +32,14 @@ export const SchemaPreview = defineComponent({
   setup(props) {
     const { t } = useI18n()
     const dataflowStore = useDataflowStore()
-    const route = useRoute()
     const formRef = useForm()
     const fieldRef = useField()
     const form = formRef.value
     const treeData = ref([])
     const loading = ref(false)
+    const refreshing = ref(false)
+    let unmounted = false
+    let schemaLoadVersion = 0
     const isTreeView = ref(true)
     const viewOptions = [
       { value: true, icon: IconLucideListTree },
@@ -52,6 +52,8 @@ export const SchemaPreview = defineComponent({
       return form.values.type === 'table' && !!form.values.$inputs.length
     })
     const isSource = form.values.type === 'table' && !form.values.$inputs.length
+    const isFileSource = () =>
+      isSource && ['EXCEL', 'CSV'].includes(form.values.databaseType)
     const readonly = ref(
       props.disabled || dataflowStore?.stateIsReadonly || !isTarget.value,
     )
@@ -104,7 +106,12 @@ export const SchemaPreview = defineComponent({
 
     const tableName = ref(form.values.tableName || form.values.name)
     const schemaData = ref({})
-    const loadSchema = debounce(async () => {
+    const loadSchema = async (published?: {
+      model: SchemaData
+      isCurrent: () => boolean
+    }) => {
+      const version = ++schemaLoadVersion
+      const isLatestLoad = () => !unmounted && version === schemaLoadVersion
       loading.value = true
       fieldRef.value.loading = fieldRef.value.displayName !== 'VoidField'
       const params = {
@@ -121,9 +128,29 @@ export const SchemaPreview = defineComponent({
         pageSize: 20,
       }
       try {
-        const {
-          items: [schema = {}],
-        } = await getNodeSchemaPage(params)
+        const schema = published
+          ? {
+              ...published.model,
+              constraints: published.model.constraints ?? [],
+              indices: published.model.indices ?? [],
+              partitionInfo: {
+                ...published.model.partitionInfo,
+                partitionFields:
+                  published.model.partitionInfo?.partitionFields ?? [],
+              },
+              findPossibleDataTypes:
+                published.model.findPossibleDataTypes ?? {},
+            }
+          : ((await getNodeSchemaPage(params)).items?.[0] ?? {})
+
+        if (
+          !isLatestLoad() ||
+          (published
+            ? !published.isCurrent()
+            : refreshing.value && isFileSource())
+        ) {
+          return
+        }
 
         tableName.value =
           schema.name || form.values.tableName || form.values.name
@@ -159,16 +186,22 @@ export const SchemaPreview = defineComponent({
           }
         }
       } catch (error) {
+        if (published) throw error
         console.error('Failed to load schema:', error)
       } finally {
-        loading.value = false
-        if (fieldRef.value.displayName !== 'VoidField') {
-          action.bound!(() => {
-            fieldRef.value.dataSource = schemaData.value.fields || []
-            fieldRef.value.loading = false
-          })()
+        if (isLatestLoad()) {
+          loading.value = false
+          if (fieldRef.value.displayName !== 'VoidField') {
+            action.bound!(() => {
+              fieldRef.value.dataSource = schemaData.value.fields || []
+              fieldRef.value.loading = false
+            })()
+          }
         }
       }
+    }
+    const scheduleLoadSchema = debounce(() => {
+      if (!refreshing.value || !isFileSource()) return loadSchema()
     }, 200)
 
     // 加载dataTypesJson
@@ -329,11 +362,11 @@ export const SchemaPreview = defineComponent({
         formRef.value.values.type === 'table'
           ? [formRef.value.values.tableName]
           : [],
-      loadSchema,
+      scheduleLoadSchema,
     )
 
     if (!dataflowStore.taskSaving) {
-      loadSchema()
+      scheduleLoadSchema()
     }
 
     loadDatatypesjson()
@@ -343,10 +376,9 @@ export const SchemaPreview = defineComponent({
       fieldChangeRules.value = rules
     }
 
-    const refreshing = ref(false)
-    let unmounted = false
     onUnmounted(() => {
       unmounted = true
+      scheduleLoadSchema.cancel()
     })
 
     const refreshSchema = async () => {
@@ -355,70 +387,84 @@ export const SchemaPreview = defineComponent({
       const pageVersion = dataflowStore.pageVersion
       const activeNodeId = dataflowStore.selectedNode?.id
       const { connectionId, databaseType, nodeConfig, tableName } = form.values
-      const isFileSource = isSource && ['EXCEL', 'CSV'].includes(databaseType)
+      const isFileRefresh = isFileSource()
+      const fileConfig = isFileRefresh ? cloneDeep(nodeConfig) : undefined
       const loadFailed = t('packages_form_load_schema_tree_load_fail')
+      const taskVersionChanged = () =>
+        t('packages_dag_task_old_version_confirm')
+      const matchesFileSource = (values?: {
+        connectionId?: string
+        databaseType?: string
+        nodeConfig?: unknown
+        tableName?: string
+      }) =>
+        values?.connectionId === connectionId &&
+        values?.databaseType === databaseType &&
+        values?.tableName === tableName &&
+        isEqual(values?.nodeConfig, fileConfig)
       const isCurrent = () =>
         !unmounted &&
         dataflowStore.dataflow.id === taskId &&
         dataflowStore.pageVersion === pageVersion &&
-        dataflowStore.selectedNode?.id === activeNodeId
+        dataflowStore.selectedNode?.id === activeNodeId &&
+        (!isFileRefresh || matchesFileSource(form.values))
       refreshing.value = true
 
       try {
-        if (isFileSource) {
-          const modelName = nodeConfig?.modelName || tableName
-          if (!activeNodeId || !connectionId || !modelName)
-            throw new Error(loadFailed)
+        if (isFileRefresh) {
+          if (!taskId || !activeNodeId) throw new Error(loadFailed)
+          const canRefresh = () =>
+            isCurrent() &&
+            matchesFileSource(dataflowStore.nodeById(activeNodeId))
+          if (!canRefresh()) form.notify(LifeCycleTypes.ON_FORM_INPUT_CHANGE)
+          const expectedEditVersion =
+            await dataflowStore.getSavedEditVersion(canRefresh)
+          if (!isCurrent()) return
+          if (!canRefresh() || !expectedEditVersion) throw new Error(loadFailed)
 
-          const model = await discoverFileModel(
-            connectionId,
+          const operation = await refreshFileSchema(
+            taskId,
             activeNodeId,
-            nodeConfig,
-            isCurrent,
-            modelName,
+            expectedEditVersion,
+            canRefresh,
           )
-          if (!isCurrent()) return
-          if (!model) throw new Error(loadFailed)
-
-          const getTask = () =>
-            getTaskById(
-              taskId,
-              {},
-              {
-                parent_task_sign: route.query.parent_task_sign,
-              },
-            )
-          const previousTask = await getTask()
-          if (!isCurrent()) return
-          if (!(await dataflowStore.saveDataflowNow()))
-            throw new Error(loadFailed)
-          if (
-            !(await waitForFileModelTransform(
-              getTask,
-              previousTask?.transformUuid,
-              isCurrent,
-            ))
-          ) {
-            throw new Error(loadFailed)
+          if (!canRefresh()) return
+          if (!operation) return
+          if (operation.status === 'SUCCEEDED') {
+            scheduleLoadSchema.cancel()
+            await loadSchema({
+              model: operation.model,
+              isCurrent: canRefresh,
+            })
+          } else if (operation.errorCode === 'TASK_VERSION_CHANGED') {
+            ElMessage.warning(taskVersionChanged())
+          } else if (operation.status === 'SUPERSEDED') {
+            ElMessage.warning(t('packages_dag_file_schema_refresh_superseded'))
+          } else if (operation.errorCode === 'REFRESH_TIMEOUT') {
+            ElMessage.error(t('public_message_request_timeout'))
+          } else {
+            ElMessage.error(loadFailed)
           }
-          if (!isCurrent()) return
-          const schemas = await getNodeSchema(activeNodeId)
-          if (!isCurrent()) return
-          if (!schemas?.some((schema) => schema.fields?.length)) {
-            throw new Error(loadFailed)
-          }
-          loadSchema()
         } else {
           await refreshTaskSchema(taskId, {
             nodeIds: activeNodeId,
             keys: tableName,
           })
-          if (isCurrent() && formRef.value.values.type !== 'table') loadSchema()
+          if (isCurrent() && formRef.value.values.type !== 'table')
+            scheduleLoadSchema()
         }
       } catch (error) {
         if (!isCurrent()) return
-        if (isFileSource) {
-          ElMessage.error((error as Error)?.message || loadFailed)
+        if (isFileRefresh) {
+          if (
+            isAxiosError<{ code?: string }>(error) &&
+            error.response?.status === 409 &&
+            error.response.data?.code === 'TASK_VERSION_CHANGED'
+          ) {
+            ElMessage.warning(taskVersionChanged())
+          } else {
+            ElMessage.error(loadFailed)
+          }
         } else {
           throw error
         }

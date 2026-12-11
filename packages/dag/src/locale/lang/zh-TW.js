@@ -678,6 +678,8 @@ export default {
     '開啟自定義SQL/過濾設置後，不支持開啟全量斷點續傳。 ',
   packages_dag_task_old_version_confirm:
     '檢測到當前任務有更新，請刷新頁面加載最新版本',
+  packages_dag_file_schema_refresh_superseded:
+    '本次檔案模型重新整理已被較新的請求取代。',
   packages_dag_date_processor: '時間運算',
   packages_dag_date_processor_data_types: '請選擇您要運算的時間類型',
   packages_dag_date_processor_method: '請選擇運算方式',

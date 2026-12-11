@@ -820,6 +820,8 @@ export default {
     'After enabling the custom SQL/filtering settings, it is not supported to enable full resuming of breakpoints.',
   packages_dag_task_old_version_confirm:
     'Detected an update to the current task, please refresh the page to load the latest version.',
+  packages_dag_file_schema_refresh_superseded:
+    'A newer refresh replaced this file model refresh.',
   packages_dag_date_processor: 'Time Calculation',
   packages_dag_date_processor_data_types:
     'Please select the type of time you want to calculate',
