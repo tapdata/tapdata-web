@@ -1,11 +1,6 @@
 import { LifeCycleTypes } from '@formily/core'
 import { observer } from '@formily/reactive-vue'
-import { getConnectionNoSchema } from '@tap/api/src/core/connections'
-import {
-  fetchMetadataInstances,
-  getNodeSchema,
-} from '@tap/api/src/core/metadata-instances'
-import { callProxy } from '@tap/api/src/core/proxy'
+import { getNodeSchema } from '@tap/api/src/core/metadata-instances'
 import { getTaskById } from '@tap/api/src/core/task'
 import { useForm } from '@tap/form'
 import i18n from '@tap/i18n'
@@ -13,6 +8,7 @@ import i18n from '@tap/i18n'
 import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDataflowStore } from '../../../stores/dataflow.store'
+import { discoverFileModel, waitForFileModelTransform } from './file-model'
 import './style.scss'
 
 function getErrorMessage(error: unknown) {
@@ -75,26 +71,6 @@ export const loadSchemaTree = observer(
         })
       }
 
-      async function waitForTransform(
-        taskId: string,
-        previousTransformUuid: string | null | undefined,
-        isCurrent: () => boolean,
-      ) {
-        for (let attempt = 0; attempt <= 15 && isCurrent(); attempt++) {
-          const task = await getTask(taskId)
-          if (!isCurrent()) return false
-          if (
-            task?.transformed &&
-            task.transformUuid &&
-            task.transformUuid !== previousTransformUuid
-          ) {
-            return true
-          }
-          if (attempt < 15) await waitForNextPoll()
-        }
-        return false
-      }
-
       async function handleLoadSchema() {
         if (loading.value) return
 
@@ -118,40 +94,14 @@ export const loadSchemaTree = observer(
           }
           if (!isCurrent()) return
 
-          await callProxy({
-            className: 'DiscoverSchemaService',
-            method: 'discoverSchema',
+          const table = await discoverFileModel(
+            connectionId,
             nodeId,
-            args: [
-              connectionId,
-              Object.assign({ file: 'file', nodeId }, nodeConfig),
-            ],
-          })
+            nodeConfig,
+            isCurrent,
+          )
           if (!isCurrent()) return
 
-          const connection = await getConnectionNoSchema(connectionId)
-          if (!isCurrent()) return
-          if (connection.loadFieldErrMsg) {
-            showLoadError(connection.loadFieldErrMsg)
-            return
-          }
-
-          const metadata = await fetchMetadataInstances({
-            where: {
-              'source.id': connectionId,
-              meta_type: { in: ['collection', 'table', 'view'] },
-              is_deleted: false,
-              sourceType: 'SOURCE',
-              original_name: { neq: '' },
-            },
-            page: 1,
-            size: 20,
-            fields: { original_name: true },
-            order: ['original_name ASC'],
-          })
-          if (!isCurrent()) return
-
-          const table = metadata?.items?.[0]?.original_name
           const taskId =
             dataflowStore.dataflow?.taskId || dataflowStore.dataflow?.id
           if (!table || !taskId) {
@@ -181,10 +131,11 @@ export const loadSchemaTree = observer(
             return
           }
 
-          const transformed = await waitForTransform(
-            taskId,
+          const transformed = await waitForFileModelTransform(
+            () => getTask(taskId),
             previousTask?.transformUuid,
             isCurrent,
+            waitForNextPoll,
           )
           if (!isCurrent()) return
           if (!transformed) {

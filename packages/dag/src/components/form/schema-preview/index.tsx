@@ -1,7 +1,10 @@
 import { action } from '@formily/reactive'
 import { fetchDatabaseTypeByPdkHash } from '@tap/api/src/core/database-types'
-import { getNodeSchemaPage } from '@tap/api/src/core/metadata-instances'
-import { refreshTaskSchema } from '@tap/api/src/core/task'
+import {
+  getNodeSchema,
+  getNodeSchemaPage,
+} from '@tap/api/src/core/metadata-instances'
+import { getTaskById, refreshTaskSchema } from '@tap/api/src/core/task'
 import VIcon from '@tap/component/src/base/VIcon.vue'
 import { IconButton } from '@tap/component/src/icon-button'
 import { mapFieldsData, useField, useForm } from '@tap/form'
@@ -9,7 +12,8 @@ import { getUpdateConditionFields } from '@tap/form/src/components/field-select/
 import { computed as reactiveComputed } from '@tap/form/src/shared/reactive'
 import { useI18n } from '@tap/i18n'
 import { debounce, isEqual } from 'lodash-es'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useSchemaEffect } from '../../../hooks/useAfterTaskSaved'
 import { useDataflowStore } from '../../../stores/dataflow.store'
 import {
@@ -19,6 +23,10 @@ import {
 } from '../../../util'
 import FieldRuleDialog from '../field-inference/Dialog.vue'
 import FieldList from '../field-inference/List.vue'
+import {
+  discoverFileModel,
+  waitForFileModelTransform,
+} from '../load-schema-tree/file-model'
 import './style.scss'
 
 export const SchemaPreview = defineComponent({
@@ -26,6 +34,7 @@ export const SchemaPreview = defineComponent({
   setup(props) {
     const { t } = useI18n()
     const dataflowStore = useDataflowStore()
+    const route = useRoute()
     const formRef = useForm()
     const fieldRef = useField()
     const form = formRef.value
@@ -334,21 +343,87 @@ export const SchemaPreview = defineComponent({
       fieldChangeRules.value = rules
     }
 
-    const taskId = dataflowStore.dataflow.id
-    const activeNodeId = dataflowStore.selectedNode?.id
     const refreshing = ref(false)
+    let unmounted = false
+    onUnmounted(() => {
+      unmounted = true
+    })
+
     const refreshSchema = async () => {
       if (refreshing.value) return
+      const taskId = dataflowStore.dataflow.id
+      const pageVersion = dataflowStore.pageVersion
+      const activeNodeId = dataflowStore.selectedNode?.id
+      const { connectionId, databaseType, nodeConfig, tableName } = form.values
+      const isFileSource = isSource && ['EXCEL', 'CSV'].includes(databaseType)
+      const loadFailed = t('packages_form_load_schema_tree_load_fail')
+      const isCurrent = () =>
+        !unmounted &&
+        dataflowStore.dataflow.id === taskId &&
+        dataflowStore.pageVersion === pageVersion &&
+        dataflowStore.selectedNode?.id === activeNodeId
       refreshing.value = true
-      await refreshTaskSchema(taskId, {
-        nodeIds: activeNodeId,
-        keys: form.values.tableName,
-      }).finally(() => {
-        refreshing.value = false
-      })
 
-      if (formRef.value.values.type !== 'table') {
-        loadSchema()
+      try {
+        if (isFileSource) {
+          const modelName = nodeConfig?.modelName || tableName
+          if (!activeNodeId || !connectionId || !modelName)
+            throw new Error(loadFailed)
+
+          const model = await discoverFileModel(
+            connectionId,
+            activeNodeId,
+            nodeConfig,
+            isCurrent,
+            modelName,
+          )
+          if (!isCurrent()) return
+          if (!model) throw new Error(loadFailed)
+
+          const getTask = () =>
+            getTaskById(
+              taskId,
+              {},
+              {
+                parent_task_sign: route.query.parent_task_sign,
+              },
+            )
+          const previousTask = await getTask()
+          if (!isCurrent()) return
+          if (!(await dataflowStore.saveDataflowNow()))
+            throw new Error(loadFailed)
+          if (
+            !(await waitForFileModelTransform(
+              getTask,
+              previousTask?.transformUuid,
+              isCurrent,
+            ))
+          ) {
+            throw new Error(loadFailed)
+          }
+          if (!isCurrent()) return
+          const schemas = await getNodeSchema(activeNodeId)
+          if (!isCurrent()) return
+          if (!schemas?.some((schema) => schema.fields?.length)) {
+            throw new Error(loadFailed)
+          }
+          loadSchema()
+        } else {
+          await refreshTaskSchema(taskId, {
+            nodeIds: activeNodeId,
+            keys: tableName,
+          })
+          if (isCurrent() && formRef.value.values.type !== 'table') loadSchema()
+        }
+      } catch (error) {
+        if (!isCurrent()) return
+        if (isFileSource) {
+          ElMessage.error((error as Error)?.message || loadFailed)
+        } else {
+          throw error
+        }
+      } finally {
+        refreshing.value = false
       }
     }
 
