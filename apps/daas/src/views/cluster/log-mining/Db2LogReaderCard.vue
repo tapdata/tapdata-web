@@ -80,6 +80,7 @@ const errorPreview = computed(() =>
             }}
           </el-tag>
           <el-button
+            v-readonlybtn="'v2_cluster-management_operation'"
             text
             type="danger"
             :disabled="!item.proxyProcessId || item.processStatus === 'RUNNING'"

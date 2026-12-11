@@ -93,7 +93,7 @@ export function editClusterAgent(id: string, params: ClusterAgentEditParams) {
   return requestClient.patch(`${BASE_URL}/${id}`, params)
 }
 
-export function findAccessNodeInfo(params: any) {
+export function findAccessNodeInfo(params?: any) {
   return requestClient.get(`${BASE_URL}/findAccessNodeInfo`, { params })
 }
 
@@ -148,7 +148,9 @@ export function commandNineBridge(serverId: string, command: string) {
 }
 
 export function deleteNieBridge(serverId: string) {
-  return requestClient.delete(`${BASE_URL}/oracle-log-parser?serverId=${serverId}`)
+  return requestClient.delete(
+    `${BASE_URL}/oracle-log-parser?serverId=${serverId}`,
+  )
 }
 
 export function updateNieBridgeLicense(serverId: string, file: File) {
@@ -167,5 +169,7 @@ export function updateNieBridgeLicense(serverId: string, file: File) {
 }
 
 export function getNieBridgeLicense(serverId: string) {
-  return requestClient.get(`${BASE_URL}/oracle-log-parser/sn?serverId=${serverId}`)
+  return requestClient.get(
+    `${BASE_URL}/oracle-log-parser/sn?serverId=${serverId}`,
+  )
 }

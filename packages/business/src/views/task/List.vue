@@ -1,5 +1,9 @@
 <script>
-import { fetchClusterStates } from '@tap/api/src/core/cluster'
+import { findAccessNodeInfo } from '@tap/api/src/core/cluster'
+import {
+  extractNodeTaskSummary,
+  flattenAccessNodeOptions,
+} from '../../shared/node-task-summary'
 import { getPipelineDetails } from '@tap/api/src/core/licenses'
 import {
   batchDeleteTasks,
@@ -20,7 +24,7 @@ import FilterBar from '@tap/component/src/filter-bar/Main.vue'
 import i18n from '@tap/i18n'
 import { calcTimeUnit, calcUnit } from '@tap/shared'
 import dayjs from 'dayjs'
-import { escapeRegExp, isNumber, uniqBy } from 'lodash-es'
+import { escapeRegExp, isNumber } from 'lodash-es'
 import { h } from 'vue'
 
 import BatchTagDialog from '../../components/BatchTagDialog.vue'
@@ -94,6 +98,7 @@ export default {
       restLoading: false,
       order: 'last_updated DESC',
       multipleSelection: [],
+      nodeTaskSummary: null,
       createBtnLoading: false,
       bulkOperation:
         this.$has('SYNC_job_export') ||
@@ -379,6 +384,8 @@ export default {
           this.table.clearSelection()
         }
 
+        this.nodeTaskSummary = extractNodeTaskSummary(where.agentId, data)
+
         return {
           total: data.total,
           data: list,
@@ -460,16 +467,11 @@ export default {
               size: 100,
             }
             if (this.isDaas) {
-              const clusterData = await fetchClusterStates()
-              const options = clusterData.items
-                .filter((item) => item.systemInfo.process_id)
-                .map((item) => {
-                  return {
-                    label: item.agentName || item.systemInfo.hostname,
-                    value: item.systemInfo.process_id,
-                  }
-                })
-              return uniqBy(options, 'value')
+              const accessNodes = await findAccessNodeInfo()
+              return flattenAccessNodeOptions(accessNodes).map((item) => ({
+                label: item.label,
+                value: item.value,
+              }))
             }
             const data = await this.$axios.get(
               `api/tcm/agent?filter=${encodeURIComponent(
@@ -1116,6 +1118,19 @@ export default {
 
 <template>
   <section v-loading="restLoading" class="data-flow-wrap rounded-lg">
+    <el-alert
+      v-if="nodeTaskSummary"
+      type="info"
+      :closable="false"
+      show-icon
+      class="mb-3"
+      :title="
+        $t('packages_business_node_task_visibility_summary', {
+          total: nodeTaskSummary.total,
+          visible: nodeTaskSummary.visible,
+        })
+      "
+    />
     <TablePage
       ref="table"
       row-key="id"

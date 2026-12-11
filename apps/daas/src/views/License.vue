@@ -1,5 +1,6 @@
 <script>
-import { fetchClusterStates } from '@tap/api/src/core/cluster'
+import { findAccessNodeInfo } from '@tap/api/src/core/cluster'
+import { flattenAccessNodeOptions } from '@tap/business/src/shared/node-task-summary'
 import {
   fetchLicenses,
   getLicenseSid,
@@ -202,25 +203,11 @@ export default {
 
         // Get cluster states to get engine status
         if (boundAgents.length) {
-          const processIds = boundAgents.map((agent) => agent.processId)
-          const clusterResponse = await fetchClusterStates({
-            filter: JSON.stringify({
-              where: {
-                'systemInfo.process_id': { inq: processIds },
-              },
-            }),
-          })
-          const clusterData = clusterResponse?.items || []
-
-          // Create a map of processId to engine status
+          const accessNodes = await findAccessNodeInfo()
           const statusMap = {}
-          for (const item of clusterData) {
-            const processId = item.systemInfo?.process_id
-            if (processId) {
-              // Check if engine is running
-              const isStopped = item.status !== 'running'
-              statusMap[processId] = isStopped ? 'stopped' : 'running'
-            }
+          for (const item of flattenAccessNodeOptions(accessNodes)) {
+            statusMap[item.value] =
+              item.status === 'running' ? 'running' : 'stopped'
           }
 
           // Merge status into bound agents

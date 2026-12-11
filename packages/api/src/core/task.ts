@@ -514,9 +514,10 @@ export interface TaskDashboardNodeOption {
 }
 
 export interface TaskDashboardTopTask {
-  taskId: string
+  taskId: string | null
   taskName: string
-  syncType?: string
+  syncType?: string | null
+  restricted?: boolean
   latency: number
   throughput: number
 }
