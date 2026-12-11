@@ -1352,4 +1352,35 @@ export default {
     'Restore selected fields ({count})',
   packages_dag_field_processor_batch_restore_warning:
     'Restoring these fields ({count}) will clear their custom names and visibility settings.',
+  packages_dag_js_new_field_order_title: 'New Field Order',
+  packages_dag_js_new_field_order_tooltip:
+    'Optional. Applies only to fields newly added by this JS node and present in each table output, appending them at the end in this order. Existing source fields and unlisted new fields keep their relative positions. Explicit target node column order takes precedence.',
+  packages_dag_js_new_field_order_placeholder:
+    'Enter field name (e.g. cdc_create_time, without record.)',
+  packages_dag_js_new_field_order_add: 'Add',
+  packages_dag_js_new_field_order_extract: 'Extract from script',
+  packages_dag_js_new_field_order_clear: 'Clear',
+  packages_dag_js_new_field_order_extract_empty:
+    'No new field assignments found (supports record.xxx =, Object.assign, return { ...record, ... }, etc.).',
+  packages_dag_js_new_field_order_extract_only_existing:
+    'All extracted fields already exist in the source schema ({fields}); no new fields found.',
+  packages_dag_js_new_field_order_extract_all_exist:
+    'All new fields extracted from script are already in the list.',
+  packages_dag_js_new_field_order_extract_all_exist_with_excluded:
+    'All extracted new fields are already in the list (excluded {count} existing source field(s): {fields}).',
+  packages_dag_js_new_field_order_extract_added:
+    'Extracted and added {count} new field(s) from script.',
+  packages_dag_js_new_field_order_extract_added_with_excluded:
+    'Extracted and added {count} new field(s) (excluded {excludedCount} existing source field(s): {fields}).',
+  packages_dag_js_new_field_order_prefix_warning:
+    'Detected "record." prefix; field names usually omit "record.".',
+  packages_dag_js_new_field_order_strip_prefix: 'Remove prefix',
+  packages_dag_js_new_field_order_empty_tip:
+    'When empty, default ordering applies (new fields are appended in script insertion order).',
+  packages_dag_js_new_field_order_duplicate: 'Duplicate field name: {field}',
+  packages_dag_js_new_field_order_empty_error: 'Field name cannot be empty',
+  packages_dag_js_new_field_order_drag: 'Drag to reorder',
+  packages_dag_js_new_field_order_move_up: 'Move up',
+  packages_dag_js_new_field_order_move_down: 'Move down',
+  packages_dag_js_new_field_order_remove: 'Remove',
 }

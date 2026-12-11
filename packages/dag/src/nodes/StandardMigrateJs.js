@@ -94,6 +94,18 @@ export class StandardJs extends NodeType {
                   handleAddCompleter: '{{addDeclaredCompleterForSync}}',
                 },
               },
+
+              newFieldOrder: {
+                type: 'array',
+                'x-decorator': 'FormItem',
+                'x-decorator-props': {
+                  feedbackLayout: 'terse',
+                },
+                'x-component': 'JsNewFieldOrder',
+                'x-validator': {
+                  validator: '{{validateJsNewFieldOrder}}',
+                },
+              },
             },
           },
           tab2: {

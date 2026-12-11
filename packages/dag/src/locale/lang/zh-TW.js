@@ -1158,4 +1158,35 @@ export default {
   packages_dag_field_processor_batch_restore: '恢復已選字段（{count} 個）',
   packages_dag_field_processor_batch_restore_warning:
     '恢復這 {count} 個字段將清除它們的自訂名稱和屏蔽設定。',
+  packages_dag_js_new_field_order_title: '新增字段排列順序',
+  packages_dag_js_new_field_order_tooltip:
+    '可選。僅對本節點新增且該表實際輸出的字段生效，按以下順序追加在表末尾；源表已有同名字段與未列入清單的新增字段保持原位。若目標節點已單獨儲存表列序，以目標節點設定為準。',
+  packages_dag_js_new_field_order_placeholder:
+    '輸入字段名（如 cdc_create_time，不含 record.），按 Enter 添加',
+  packages_dag_js_new_field_order_add: '添加',
+  packages_dag_js_new_field_order_extract: '從腳本提取',
+  packages_dag_js_new_field_order_clear: '清空',
+  packages_dag_js_new_field_order_extract_empty:
+    '未在腳本中識別到新增字段（支援 record.xxx =、Object.assign、return { ...record, ... } 等），請手動輸入。',
+  packages_dag_js_new_field_order_extract_only_existing:
+    '腳本中的字段均為源表已有字段（{fields}），未發現新增字段。',
+  packages_dag_js_new_field_order_extract_all_exist:
+    '腳本中的新增字段均已在排序列表中。',
+  packages_dag_js_new_field_order_extract_all_exist_with_excluded:
+    '腳本中的新增字段均已在排序列表中（已自動排除 {count} 個源表已有字段：{fields}）。',
+  packages_dag_js_new_field_order_extract_added:
+    '已從腳本提取並追加 {count} 個新增字段。',
+  packages_dag_js_new_field_order_extract_added_with_excluded:
+    '已從腳本提取並追加 {count} 個新增字段（已自動排除 {excludedCount} 個源表已有字段：{fields}）。',
+  packages_dag_js_new_field_order_prefix_warning:
+    '偵測到 record. 前綴，字段名通常不含 record.',
+  packages_dag_js_new_field_order_strip_prefix: '去掉前綴',
+  packages_dag_js_new_field_order_empty_tip:
+    '未設定時保持預設順序（新增字段按腳本添加順序排在表末尾）。',
+  packages_dag_js_new_field_order_duplicate: '存在重複字段名：{field}',
+  packages_dag_js_new_field_order_empty_error: '字段名不能為空',
+  packages_dag_js_new_field_order_drag: '拖曳調整順序',
+  packages_dag_js_new_field_order_move_up: '上移',
+  packages_dag_js_new_field_order_move_down: '下移',
+  packages_dag_js_new_field_order_remove: '移除',
 }
