@@ -1361,11 +1361,17 @@ export default {
   packages_dag_js_new_field_order_extract: 'Extract from script',
   packages_dag_js_new_field_order_clear: 'Clear',
   packages_dag_js_new_field_order_extract_empty:
-    'No field assignments (e.g. record.xxx = ...) found in script.',
+    'No new field assignments found (supports record.xxx =, Object.assign, return { ...record, ... }, etc.).',
+  packages_dag_js_new_field_order_extract_only_existing:
+    'All extracted fields already exist in the source schema ({fields}); no new fields found.',
   packages_dag_js_new_field_order_extract_all_exist:
-    'All fields extracted from script are already in the list.',
+    'All new fields extracted from script are already in the list.',
+  packages_dag_js_new_field_order_extract_all_exist_with_excluded:
+    'All extracted new fields are already in the list (excluded {count} existing source field(s): {fields}).',
   packages_dag_js_new_field_order_extract_added:
-    'Extracted and added {count} field(s) from script.',
+    'Extracted and added {count} new field(s) from script.',
+  packages_dag_js_new_field_order_extract_added_with_excluded:
+    'Extracted and added {count} new field(s) (excluded {excludedCount} existing source field(s): {fields}).',
   packages_dag_js_new_field_order_prefix_warning:
     'Detected "record." prefix; field names usually omit "record.".',
   packages_dag_js_new_field_order_strip_prefix: 'Remove prefix',

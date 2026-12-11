@@ -7,12 +7,18 @@ import {
   QuestionFilled,
   WarningFilled,
 } from '@element-plus/icons-vue'
+import {
+  getNodeSchema,
+  getNodeSchemaPage,
+} from '@tap/api/src/core/metadata-instances'
 import { useForm } from '@tap/form'
 import { useI18n } from '@tap/i18n'
 import { computed, defineComponent, ref, watch } from 'vue'
 import {
   addFieldNames,
+  computeCommonInputFieldNames,
   extractFieldNamesFromScript,
+  filterExtractedNewFields,
   hasRecordPrefix,
   moveField,
   normalizeFieldOrderList,
@@ -63,6 +69,7 @@ export const JsNewFieldOrder = defineComponent({
     const draftName = ref('')
     const inputError = ref('')
     const extractInfo = ref('')
+    const extracting = ref(false)
     const editDrafts = ref<Record<number, string>>({})
     const dragIndex = ref<number | null>(null)
     const dragOverIndex = ref<number | null>(null)
@@ -91,6 +98,46 @@ export const JsNewFieldOrder = defineComponent({
       emit('change', next)
     }
 
+    const loadUpstreamExistingFieldNames = async (): Promise<string[]> => {
+      const values = formRef?.value?.values
+      const inputs: string[] = Array.isArray(values?.$inputs)
+        ? values.$inputs.filter(
+            (id: unknown): id is string =>
+              typeof id === 'string' && Boolean(id),
+          )
+        : []
+      if (inputs.length === 0) {
+        return []
+      }
+      const isMigrate =
+        typeof values?.type === 'string' && values.type.includes('migrate')
+
+      try {
+        const tables: unknown[] = []
+        for (const inputNodeId of inputs) {
+          if (isMigrate) {
+            const result = await getNodeSchemaPage({
+              nodeId: inputNodeId,
+              fields: ['fields'],
+              page: 1,
+              pageSize: 100,
+            })
+            if (Array.isArray(result?.items)) {
+              tables.push(...result.items)
+            }
+          } else {
+            const data = await getNodeSchema(inputNodeId, ['fields'])
+            if (Array.isArray(data)) {
+              tables.push(...data)
+            }
+          }
+        }
+        return computeCommonInputFieldNames(tables)
+      } catch {
+        return []
+      }
+    }
+
     const handleAdd = () => {
       if (props.disabled) return
       extractInfo.value = ''
@@ -109,30 +156,70 @@ export const JsNewFieldOrder = defineComponent({
       emitList(res.list)
     }
 
-    const handleExtractFromScript = (event: MouseEvent) => {
+    const handleExtractFromScript = async (event: MouseEvent) => {
       event.stopPropagation()
-      if (props.disabled) return
+      if (props.disabled || extracting.value) return
       if (!activeNames.value.includes('order')) {
         activeNames.value = ['order']
       }
       inputError.value = ''
-      const script = formRef?.value?.values?.script
-      const extracted = extractFieldNamesFromScript(script)
-      if (extracted.length === 0) {
-        extractInfo.value = t('packages_dag_js_new_field_order_extract_empty')
-        return
-      }
-      const res = addFieldNames(items.value, extracted.join('\n'))
-      if (!res.ok || res.added.length === 0) {
-        extractInfo.value = t(
-          'packages_dag_js_new_field_order_extract_all_exist',
+      extracting.value = true
+      try {
+        const values = formRef?.value?.values
+        const rawExtracted = extractFieldNamesFromScript(
+          values?.script,
+          values?.declareScript,
         )
-        return
+        if (rawExtracted.length === 0) {
+          extractInfo.value = t('packages_dag_js_new_field_order_extract_empty')
+          return
+        }
+
+        const existingFieldNames = await loadUpstreamExistingFieldNames()
+        const { newFields, excludedExisting } = filterExtractedNewFields(
+          rawExtracted,
+          existingFieldNames,
+        )
+
+        if (newFields.length === 0) {
+          extractInfo.value = t(
+            'packages_dag_js_new_field_order_extract_only_existing',
+            {
+              fields: excludedExisting.join(', '),
+            },
+          )
+          return
+        }
+
+        const res = addFieldNames(items.value, newFields.join('\n'))
+        if (!res.ok || res.added.length === 0) {
+          extractInfo.value =
+            excludedExisting.length > 0
+              ? t(
+                  'packages_dag_js_new_field_order_extract_all_exist_with_excluded',
+                  {
+                    count: excludedExisting.length,
+                    fields: excludedExisting.join(', '),
+                  },
+                )
+              : t('packages_dag_js_new_field_order_extract_all_exist')
+          return
+        }
+
+        extractInfo.value =
+          excludedExisting.length > 0
+            ? t('packages_dag_js_new_field_order_extract_added_with_excluded', {
+                count: res.added.length,
+                excludedCount: excludedExisting.length,
+                fields: excludedExisting.join(', '),
+              })
+            : t('packages_dag_js_new_field_order_extract_added', {
+                count: res.added.length,
+              })
+        emitList(res.list)
+      } finally {
+        extracting.value = false
       }
-      extractInfo.value = t('packages_dag_js_new_field_order_extract_added', {
-        count: res.added.length,
-      })
-      emitList(res.list)
     }
 
     const handleClearAll = (event: MouseEvent) => {
@@ -263,6 +350,7 @@ export const JsNewFieldOrder = defineComponent({
                       link
                       size="small"
                       type="primary"
+                      loading={extracting.value}
                       icon={MagicStick}
                       onClick={handleExtractFromScript}
                     >

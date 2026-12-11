@@ -1167,11 +1167,17 @@ export default {
   packages_dag_js_new_field_order_extract: '從腳本提取',
   packages_dag_js_new_field_order_clear: '清空',
   packages_dag_js_new_field_order_extract_empty:
-    '未在腳本中識別到新增字段（支援 record.xxx = 賦值），請手動輸入。',
+    '未在腳本中識別到新增字段（支援 record.xxx =、Object.assign、return { ...record, ... } 等），請手動輸入。',
+  packages_dag_js_new_field_order_extract_only_existing:
+    '腳本中的字段均為源表已有字段（{fields}），未發現新增字段。',
   packages_dag_js_new_field_order_extract_all_exist:
-    '腳本中的字段均已在排序列表中。',
+    '腳本中的新增字段均已在排序列表中。',
+  packages_dag_js_new_field_order_extract_all_exist_with_excluded:
+    '腳本中的新增字段均已在排序列表中（已自動排除 {count} 個源表已有字段：{fields}）。',
   packages_dag_js_new_field_order_extract_added:
-    '已從腳本提取並追加 {count} 個字段。',
+    '已從腳本提取並追加 {count} 個新增字段。',
+  packages_dag_js_new_field_order_extract_added_with_excluded:
+    '已從腳本提取並追加 {count} 個新增字段（已自動排除 {excludedCount} 個源表已有字段：{fields}）。',
   packages_dag_js_new_field_order_prefix_warning:
     '偵測到 record. 前綴，字段名通常不含 record.',
   packages_dag_js_new_field_order_strip_prefix: '去掉前綴',

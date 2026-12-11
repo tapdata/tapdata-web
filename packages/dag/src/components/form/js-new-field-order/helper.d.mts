@@ -16,6 +16,11 @@ export interface AddFieldNamesResult extends AddFieldNameResult {
   skippedDuplicates: string[]
 }
 
+export interface FilterExtractedNewFieldsResult {
+  newFields: string[]
+  excludedExisting: string[]
+}
+
 export function normalizeFieldOrderList(value: unknown): string[]
 export function validateNewFieldOrderList(
   value: unknown,
@@ -43,4 +48,15 @@ export function moveField(
 export function hasRecordPrefix(name: unknown): boolean
 export function stripRecordPrefix(name: unknown): string
 export function stripRecordPrefixInList(list: unknown): string[]
-export function extractFieldNamesFromScript(script: unknown): string[]
+export function extractFieldNamesFromDeclareScript(
+  declareScript: unknown,
+): string[]
+export function extractFieldNamesFromScript(
+  script: unknown,
+  declareScript?: unknown,
+): string[]
+export function computeCommonInputFieldNames(tables: unknown): string[]
+export function filterExtractedNewFields(
+  extractedFields: unknown,
+  existingFieldNames: unknown,
+): FilterExtractedNewFieldsResult
