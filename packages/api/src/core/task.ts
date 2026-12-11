@@ -1,6 +1,6 @@
 import { isPlainObj } from '@tap/shared'
 import { downloadAuthenticated } from '../download'
-import { requestClient, type Page } from '../request'
+import { requestClient, withPassive, type Page } from '../request'
 
 const BASE_URL = '/api/Task'
 
@@ -30,6 +30,7 @@ export interface Task {
   id: string
   name: string
   status: string
+  editVersion?: string | null
   transformed?: boolean | null
   transformUuid?: string | null
   [key: string]: any
@@ -339,6 +340,61 @@ export function refreshTaskSchema(taskId: string, params?: any) {
   return requestClient.put(`${BASE_URL}/${taskId}/re-schemas`, null, {
     params,
   })
+}
+
+interface FileSchemaRefreshRequest {
+  requestId: string
+  expectedEditVersion: string
+}
+
+interface FileSchemaRefreshReceipt {
+  requestId: string
+  operationId: string
+  statusUrl: string
+}
+
+export type FileSchemaRefreshOperation = FileSchemaRefreshReceipt &
+  (
+    | { status: 'PENDING' | 'RUNNING'; transformId?: string }
+    | { status: 'SUCCEEDED'; transformId: string; modelVersion: string }
+    | {
+        status: 'FAILED' | 'SUPERSEDED'
+        transformId?: string
+        errorCode: string
+      }
+  )
+
+function fileSchemaRefreshPath(taskId: string, nodeId: string) {
+  return `/api/task/${encodeURIComponent(taskId)}/nodes/${encodeURIComponent(nodeId)}/file-schema-refresh`
+}
+
+export function startFileSchemaRefresh(
+  taskId: string,
+  nodeId: string,
+  request: FileSchemaRefreshRequest,
+) {
+  return requestClient.post<
+    FileSchemaRefreshReceipt & { status: FileSchemaRefreshOperation['status'] }
+  >(fileSchemaRefreshPath(taskId, nodeId), request, {
+    timeout: 15_000,
+    silenceMessage: true,
+  })
+}
+
+export function getFileSchemaRefreshStatus(
+  taskId: string,
+  nodeId: string,
+  { operationId, statusUrl }: FileSchemaRefreshReceipt,
+) {
+  const path = `${fileSchemaRefreshPath(taskId, nodeId)}/${encodeURIComponent(operationId)}`
+  if (statusUrl !== path) throw new Error('Invalid file schema refresh URL')
+
+  return withPassive(() =>
+    requestClient.get<FileSchemaRefreshOperation>(path, {
+      timeout: 15_000,
+      silenceMessage: true,
+    }),
+  )
 }
 
 // Base Http methods that are used in the codebase
