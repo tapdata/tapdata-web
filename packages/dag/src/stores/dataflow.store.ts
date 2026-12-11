@@ -336,12 +336,15 @@ export const useDataflowStore = defineStore('dataflow', () => {
   const taskSaving = ref(false)
   let pendingSave: Promise<boolean> | undefined
 
-  function patchDataflow() {
+  function patchDataflow(canSave?: () => boolean) {
     const taskId = dataflow.id
     const version = pageVersion.value
     const isCurrent = () =>
       dataflow.id === taskId && pageVersion.value === version
-    const save = () => saveDataflow(taskId, version, isCurrent)
+    const save = () => {
+      if (canSave && !canSave()) return Promise.resolve(false)
+      return saveDataflow(taskId, version, isCurrent)
+    }
 
     taskSaving.value = true
     const request = pendingSave ? pendingSave.then(save, save) : save()
@@ -400,9 +403,9 @@ export const useDataflowStore = defineStore('dataflow', () => {
 
   const patchDataflowDebounce = debounce(patchDataflow, 100)
 
-  function saveDataflowNow() {
+  function saveDataflowNow(canSave?: () => boolean) {
     patchDataflowDebounce.cancel()
-    return patchDataflow()
+    return patchDataflow(canSave)
   }
 
   function addProcessorNode(nodes) {

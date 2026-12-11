@@ -11,7 +11,7 @@ import { mapFieldsData, useField, useForm } from '@tap/form'
 import { getUpdateConditionFields } from '@tap/form/src/components/field-select/FieldSelect'
 import { computed as reactiveComputed } from '@tap/form/src/shared/reactive'
 import { useI18n } from '@tap/i18n'
-import { debounce, isEqual } from 'lodash-es'
+import { cloneDeep, debounce, isEqual } from 'lodash-es'
 import { computed, defineComponent, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSchemaEffect } from '../../../hooks/useAfterTaskSaved'
@@ -356,24 +356,36 @@ export const SchemaPreview = defineComponent({
       const activeNodeId = dataflowStore.selectedNode?.id
       const { connectionId, databaseType, nodeConfig, tableName } = form.values
       const isFileSource = isSource && ['EXCEL', 'CSV'].includes(databaseType)
+      const fileConfig = isFileSource ? cloneDeep(nodeConfig) : undefined
       const loadFailed = t('packages_form_load_schema_tree_load_fail')
+      const matchesFileSource = (values?: {
+        connectionId?: string
+        databaseType?: string
+        nodeConfig?: unknown
+        tableName?: string
+      }) =>
+        values?.connectionId === connectionId &&
+        values?.databaseType === databaseType &&
+        values?.tableName === tableName &&
+        isEqual(values?.nodeConfig, fileConfig)
       const isCurrent = () =>
         !unmounted &&
         dataflowStore.dataflow.id === taskId &&
         dataflowStore.pageVersion === pageVersion &&
-        dataflowStore.selectedNode?.id === activeNodeId
+        dataflowStore.selectedNode?.id === activeNodeId &&
+        (!isFileSource || matchesFileSource(form.values))
       refreshing.value = true
 
       try {
         if (isFileSource) {
-          const modelName = nodeConfig?.modelName || tableName
+          const modelName = fileConfig?.modelName || tableName
           if (!activeNodeId || !connectionId || !modelName)
             throw new Error(loadFailed)
 
           const model = await discoverFileModel(
             connectionId,
             activeNodeId,
-            nodeConfig,
+            fileConfig,
             isCurrent,
             modelName,
           )
@@ -390,8 +402,13 @@ export const SchemaPreview = defineComponent({
             )
           const previousTask = await getTask()
           if (!isCurrent()) return
-          if (!(await dataflowStore.saveDataflowNow()))
-            throw new Error(loadFailed)
+          const saved = await dataflowStore.saveDataflowNow(
+            () =>
+              isCurrent() &&
+              matchesFileSource(dataflowStore.nodeById(activeNodeId)),
+          )
+          if (!isCurrent()) return
+          if (!saved) throw new Error(loadFailed)
           if (
             !(await waitForFileModelTransform(
               getTask,
@@ -418,7 +435,7 @@ export const SchemaPreview = defineComponent({
       } catch (error) {
         if (!isCurrent()) return
         if (isFileSource) {
-          ElMessage.error((error as Error)?.message || loadFailed)
+          ElMessage.error(loadFailed)
         } else {
           throw error
         }
