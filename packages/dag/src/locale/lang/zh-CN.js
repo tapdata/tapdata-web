@@ -1124,4 +1124,15 @@ export default {
   packages_dag_field_processor_batch_restore: '恢复已选字段（{count} 个）',
   packages_dag_field_processor_batch_restore_warning:
     '恢复这 {count} 个字段将清除它们的自定义名称和屏蔽设置。',
+  packages_dag_field_processor_view_all: '全部 ({count})',
+  packages_dag_field_processor_view_visible: '未屏蔽 ({count})',
+  packages_dag_field_processor_view_masked: '已屏蔽 ({count})',
+  packages_dag_field_processor_checked_summary: '已勾选 {count} 项',
+  packages_dag_field_processor_checked_hidden_tip: '含 {count} 项筛选外',
+  packages_dag_field_processor_view_checked: '仅看已勾选',
+  packages_dag_field_processor_exit_checked: '退出仅看',
+  packages_dag_field_processor_empty_visible: '暂无未屏蔽字段',
+  packages_dag_field_processor_empty_masked: '暂无已屏蔽字段',
+  packages_dag_field_processor_empty_search: '无匹配字段',
+  packages_dag_field_processor_show_all_fields: '查看全部字段',
 }
