@@ -30,6 +30,7 @@ export interface Task {
   id: string
   name: string
   status: string
+  editVersion?: string | null
   transformed?: boolean | null
   transformUuid?: string | null
   [key: string]: any
