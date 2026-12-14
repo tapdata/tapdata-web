@@ -34,6 +34,10 @@ export default {
       type: String,
       default: 'dark',
     },
+    disabled: {
+      type: Boolean,
+      default: false,
+    },
   },
   emits: ['selection-change', 'clear-selection'],
   data() {
@@ -41,9 +45,7 @@ export default {
       list: [],
       layoutWidth: 1000,
       selections: [],
-      checkAll: false,
       active: '',
-      isIndeterminate: false,
       tooltipContent: '',
       tooltipPosition: { top: '0px', left: '0px', visibility: 'hidden' },
       tooltipCell: null,
@@ -54,6 +56,20 @@ export default {
     }
   },
   computed: {
+    selectedKeys() {
+      return new Set(this.selections.map((row) => row[this.itemKey]))
+    },
+    visibleSelectedCount() {
+      return this.list.filter(this.getCheckboxValue).length
+    },
+    checkAll() {
+      return (
+        this.list.length > 0 && this.visibleSelectedCount === this.list.length
+      )
+    },
+    isIndeterminate() {
+      return this.visibleSelectedCount > 0 && !this.checkAll
+    },
     cols() {
       const result = cloneDeep(this.columns)
 
@@ -83,7 +99,6 @@ export default {
   },
   watch: {
     data: {
-      deep: true,
       handler(v) {
         v && this.fetch()
       },
@@ -96,13 +111,26 @@ export default {
   methods: {
     fetch() {
       if (!this.remoteMethod) {
-        this.list = cloneDeep(this.data)
+        this.list = Array.isArray(this.data) ? [...this.data] : []
         return
       }
     },
 
     refreshData(data = this.data) {
-      this.list = cloneDeep(data)
+      this.list = Array.isArray(data) ? [...data] : []
+    },
+
+    pruneSelections(validKeys) {
+      if (!validKeys) return
+      const keySet =
+        validKeys instanceof Set ? validKeys : new Set(validKeys || [])
+      const next = this.selections.filter((row) =>
+        keySet.has(row[this.itemKey]),
+      )
+      if (next.length !== this.selections.length) {
+        this.selections = next
+        $emit(this, 'selection-change', this.selections)
+      }
     },
 
     getRowNumber(item, index) {
@@ -132,17 +160,17 @@ export default {
         this.selections.push(row)
       }
 
-      const selectionsLen = this.selections.length
-      const dataLen = this.data.length
-      this.isIndeterminate = !!selectionsLen && selectionsLen < dataLen
-      this.checkAll = !!selectionsLen && selectionsLen === dataLen
       $emit(this, 'selection-change', this.selections)
     },
 
-    handleCheckAll(val) {
-      this.checkAll = val
-      this.selections = val ? [...this.list] : []
-      this.isIndeterminate = false
+    handleCheckAll(checked) {
+      const visibleKeys = new Set(this.list.map((row) => row[this.itemKey]))
+      const hiddenSelections = this.selections.filter(
+        (row) => !visibleKeys.has(row[this.itemKey]),
+      )
+      this.selections = checked
+        ? [...hiddenSelections, ...this.list]
+        : hiddenSelections
       $emit(this, 'selection-change', this.selections)
     },
 
@@ -153,12 +181,13 @@ export default {
 
     // 清空所有选中
     clearSelection() {
-      this.handleCheckAll(false)
+      this.selections = []
+      $emit(this, 'selection-change', this.selections)
       $emit(this, 'clear-selection')
     },
 
     getCheckboxValue(item) {
-      return this.selections.includes(item)
+      return this.selectedKeys.has(item[this.itemKey])
     },
 
     getRowClass(row, rowIndex) {
@@ -256,8 +285,9 @@ export default {
         >
           <div v-if="item.type === 'selection'" class="cell">
             <ElCheckbox
-              v-model="checkAll"
+              :model-value="checkAll"
               :indeterminate="isIndeterminate"
+              :disabled="disabled || list.length === 0"
               @change="handleCheckAll($event)"
             />
           </div>
@@ -269,7 +299,14 @@ export default {
       </div>
     </div>
     <div class="body-wrapper">
+      <div
+        v-if="list.length === 0 && $slots.empty"
+        class="virtual-list-empty flex align-center justify-content-center h-100"
+      >
+        <slot name="empty" />
+      </div>
       <DynamicScroller
+        v-else
         ref="virtualScroller"
         :items="list"
         :key-field="itemKey"
@@ -318,7 +355,8 @@ export default {
 
                   <template v-else-if="colItem.type === 'selection'">
                     <ElCheckbox
-                      :model-value="selections.includes(item)"
+                      :model-value="getCheckboxValue(item)"
+                      :disabled="disabled"
                       @change="toggleRowSelection(item, $event)"
                     />
                   </template>

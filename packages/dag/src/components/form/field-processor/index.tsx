@@ -14,13 +14,39 @@ import {
   useForm,
 } from '@tap/form'
 import i18n from '@tap/i18n'
+import { ElMessageBox } from 'element-plus'
 import { debounce } from 'lodash-es'
-import { computed, defineComponent, onMounted, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  defineComponent,
+  onMounted,
+  reactive,
+  ref,
+  Transition,
+  watch,
+} from 'vue'
 import { useRoute } from 'vue-router'
 import { useDataflowStore } from '../../../stores/dataflow.store'
 import { restoreSelectedFieldState } from './field-restore.mjs'
+import {
+  FIELD_VIEW_MODES,
+  filterFieldsByViewAndSearch,
+  getCheckedSelectionSummary,
+  getFieldViewCounts,
+  normalizeFieldViewMode,
+  pruneCheckedFieldNames,
+} from './field-selection.mjs'
 import { InnerInput } from './inner-input.mjs'
 import './style.scss'
+
+type FieldViewMode = 'all' | 'visible' | 'masked' | 'checked'
+
+interface FieldMappingRow {
+  sourceFieldName: string
+  targetFieldName: string
+  isShow: boolean
+  primary_key_position?: number
+}
 
 // onChange 懒触发前后缀的变化， 备选方案
 const FormInput = defineComponent({
@@ -64,7 +90,8 @@ export const FieldRenameProcessorPreview = defineComponent({
     const formRef = useForm()
     const form = formRef.value
     const list = ref([])
-    const tableList = ref([])
+    const tableList = ref<FieldMappingRow[]>([])
+    const viewMode = ref<FieldViewMode>(FIELD_VIEW_MODES.ALL)
     const defaultOperation = {
       prefix: '',
       suffix: '',
@@ -164,30 +191,78 @@ export const FieldRenameProcessorPreview = defineComponent({
       },
       {
         label: i18n.t('packages_form_dag_dialog_field_mapping_field'),
-        showOverflowTooltip: !props.disabled,
+        showOverflowTooltip: false,
         prop: 'sourceFieldName',
         slot: 'sourceFieldName',
       },
       {
         label: i18n.t('packages_form_field_processor_index_xinziduanming'),
-        showOverflowTooltip: !props.disabled,
+        showOverflowTooltip: false,
         prop: 'targetFieldName',
         slot: 'targetFieldName',
         class: 'p-0',
       },
     ])
 
-    const filterFieldList = computed(() => {
-      const search = config.searchField.trim().toLowerCase()
-      if (search) {
-        return tableList.value.filter((v) => {
-          const str = `${v.sourceFieldName}${v.targetFieldName}`.toLowerCase()
-          return str.includes(search)
-        })
-      } else {
-        return tableList.value
+    const viewCounts = computed(() => getFieldViewCounts(tableList.value))
+
+    const viewOptions = computed(() => [
+      {
+        label: i18n.t('packages_dag_field_processor_view_all', {
+          count: viewCounts.value.total,
+        }),
+        value: FIELD_VIEW_MODES.ALL,
+      },
+      {
+        label: i18n.t('packages_dag_field_processor_view_visible', {
+          count: viewCounts.value.visible,
+        }),
+        value: FIELD_VIEW_MODES.VISIBLE,
+      },
+      {
+        label: i18n.t('packages_dag_field_processor_view_masked', {
+          count: viewCounts.value.masked,
+        }),
+        value: FIELD_VIEW_MODES.MASKED,
+      },
+    ])
+
+    const filterFieldList = computed(() =>
+      filterFieldsByViewAndSearch(tableList.value, {
+        viewMode: viewMode.value,
+        search: config.searchField,
+      }),
+    )
+
+    const renderEmptyState = () => {
+      const hasSearch = Boolean(config.searchField.trim())
+      const isFilteredView = viewMode.value !== FIELD_VIEW_MODES.ALL
+      let description = i18n.t('packages_dag_field_processor_empty_search')
+      if (!hasSearch && viewMode.value === FIELD_VIEW_MODES.VISIBLE) {
+        description = i18n.t('packages_dag_field_processor_empty_visible')
+      } else if (!hasSearch && viewMode.value === FIELD_VIEW_MODES.MASKED) {
+        description = i18n.t('packages_dag_field_processor_empty_masked')
       }
-    })
+
+      return (
+        <div class="field-empty-state flex flex-column align-center justify-content-center gap-2 py-6 px-4 text-center">
+          <span class="field-empty-state__text">{description}</span>
+          {(hasSearch || isFilteredView) && (
+            <ElButton
+              size="small"
+              text
+              type="primary"
+              onClick={() => {
+                config.searchField = ''
+                viewMode.value = FIELD_VIEW_MODES.ALL
+              }}
+            >
+              {i18n.t('packages_dag_field_processor_show_all_fields')}
+            </ElButton>
+          )}
+        </div>
+      )
+    }
 
     let fieldsMapping = form.values.fieldsMapping
     const restOp = {
@@ -359,40 +434,17 @@ export const FieldRenameProcessorPreview = defineComponent({
       return show
     }
     const renderNode = ({ row }) => {
-      return row.isShow && !props.disabled ? (
+      return (
         <div
           class={[
-            'cursor-pointer',
+            'pl-1',
             {
-              'color-primary': row.sourceFieldName !== row.targetFieldName,
+              'color-primary':
+                row.isShow && row.sourceFieldName !== row.targetFieldName,
             },
           ]}
         >
-          <InnerInput
-            readOnly={props.disabled}
-            class="rename-table-item-input"
-            value={row.targetFieldName}
-            onChange={(event) => {
-              const val = event.target.value?.trim()
-              if (val) {
-                row.targetFieldName = val
-                updateName(row, val)
-              } else {
-                event.target.value = row.targetFieldName
-              }
-            }}
-          ></InnerInput>
-        </div>
-      ) : (
-        <div class={props.disabled ? 'pl-1' : 'cursor-pointer pt-1 pl-1'}>
-          <span
-            class={
-              props.disabled
-                ? 'col-new-field-name'
-                : 'col-new-field-name inline-block ellipsis align-middle'
-            }
-            data-tooltip-content
-          >
+          <span class="col-new-field-name" data-tooltip-content>
             {row.targetFieldName}
           </span>
         </div>
@@ -555,14 +607,21 @@ export const FieldRenameProcessorPreview = defineComponent({
                     placeholder={i18n.t(
                       'packages_form_field_mapping_list_qingshurubiaoming',
                     )}
-                    prefix-icon="el-icon-search"
                     clearable
-                    value={config.searchTable}
+                    modelValue={config.searchTable}
                     onInput={(val) => {
                       config.searchTable = val
                       doSearchTables()
                     }}
-                  ></ElInput>
+                  >
+                    {{
+                      prefix: () => (
+                        <ElIcon>
+                          <ILucideSearch />
+                        </ElIcon>
+                      ),
+                    }}
+                  </ElInput>
                 </div>
                 <div class="bg-main flex justify-content-between line-height processor-ml-10 table-checkbox-wrap dark:bg-overlay">
                   <span>
@@ -610,7 +669,7 @@ export const FieldRenameProcessorPreview = defineComponent({
                     </ul>
                   ) : (
                     <div class="task-form-left__ul flex flex-column align-items-center">
-                      <EmptyItem></EmptyItem>
+                      <VEmpty></VEmpty>
                     </div>
                   )}
                 </div>
@@ -640,39 +699,52 @@ export const FieldRenameProcessorPreview = defineComponent({
                 </ElPagination>
               </div>
               <div class="main pt-0">
-                <div class="flex p-2 px-0">
+                <div class="field-toolbar flex flex-column gap-2 py-2">
                   <div class="flex field-search-input-wrap">
                     <ElInput
                       placeholder={i18n.t(
                         'packages_form_field_mapping_list_qingshuruziduan',
                       )}
-                      prefix-icon="el-icon-search"
                       clearable
-                      value={config.searchField}
+                      modelValue={config.searchField}
                       onInput={(val) => {
                         config.searchField = val
-                        doSearchField()
                       }}
-                    ></ElInput>
+                    >
+                      {{
+                        prefix: () => (
+                          <ElIcon>
+                            <ILucideSearch />
+                          </ElIcon>
+                        ),
+                      }}
+                    </ElInput>
                   </div>
+                  <ElSegmented
+                    block
+                    class="field-view-segmented"
+                    modelValue={viewMode.value}
+                    options={viewOptions.value}
+                    onChange={(val) => {
+                      if (val) viewMode.value = val as FieldViewMode
+                    }}
+                  />
                 </div>
                 <VirtualList
                   ref={tableRef}
                   data={filterFieldList.value}
                   columns={columns.value}
                   item-key="sourceFieldName"
-                  scopedSlots={{
+                  disabled
+                  row-class-name={tableRowClassName}
+                  class="field-processor-list bg-light dark:bg-white/5 rounded-xl flex-fill h-0 is-disabled"
+                >
+                  {{
                     sourceFieldName: renderSourceNode,
                     targetFieldName: renderNode,
+                    empty: renderEmptyState,
                   }}
-                  row-class-name={tableRowClassName}
-                  on-selection-change={doSelectionField}
-                  on-clear-selection={doClearSelection}
-                  class={[
-                    'field-processor-list bg-light dark:bg-white/5 rounded-xl flex-fill h-0',
-                    { 'is-disabled': props.disabled },
-                  ]}
-                ></VirtualList>
+                </VirtualList>
               </div>
             </div>
           </div>
@@ -693,7 +765,9 @@ export const FieldRenameProcessor = connect(
         const formRef = useForm()
         const form = formRef.value
         const list = ref([])
-        const tableList = ref([])
+        const tableList = ref<FieldMappingRow[]>([])
+        const checkedFieldNames = ref(new Set<string>())
+        const viewMode = ref<FieldViewMode>(FIELD_VIEW_MODES.ALL)
         const defaultTargetFieldNames = new Map()
         const defaultOperation = {
           prefix: '',
@@ -713,7 +787,6 @@ export const FieldRenameProcessor = connect(
           fieldCount: '',
           checkAll: false,
           checkedTables: [],
-          checkedFields: [],
           position: 0,
           dataFlow: '',
           searchTable: '',
@@ -793,24 +866,14 @@ export const FieldRenameProcessor = connect(
           loadData()
         }, 200)
 
-        const doSearchField = () => {
-          if (config.searchField.trim()) {
-            config.searchField = config.searchField.trim().toString() //去空格
-            tableList.value = config.target.filter((v) => {
-              const str = `${v.sourceFieldName}${
-                v.targetFieldName
-              }`.toLowerCase()
-              return str.includes(config.searchField.toLowerCase())
-            })
-          } else {
-            tableList.value = config.target
-          }
-        }
-
         const columns = computed(() => [
-          {
-            type: 'selection',
-          },
+          ...(!props.disabled
+            ? [
+                {
+                  type: 'selection',
+                },
+              ]
+            : []),
           {
             label: i18n.t('public_serial_number'),
             type: 'index',
@@ -830,30 +893,101 @@ export const FieldRenameProcessor = connect(
             slot: 'targetFieldName',
             class: 'p-0',
           },
+          ...(!props.disabled
+            ? [
+                {
+                  label: i18n.t('public_operation_abb'),
+                  prop: 'operation',
+                  width: 76,
+                  headerSlot: 'operationHeader',
+                  slot: 'operation',
+                },
+              ]
+            : []),
+        ])
+
+        const viewCounts = computed(() => getFieldViewCounts(tableList.value))
+
+        const viewOptions = computed(() => [
           {
-            label: i18n.t('public_operation_abb'),
-            prop: 'operation',
-            width: 76,
-            headerSlot: 'operationHeader',
-            slot: 'operation',
+            label: i18n.t('packages_dag_field_processor_view_all', {
+              count: viewCounts.value.total,
+            }),
+            value: FIELD_VIEW_MODES.ALL,
+          },
+          {
+            label: i18n.t('packages_dag_field_processor_view_visible', {
+              count: viewCounts.value.visible,
+            }),
+            value: FIELD_VIEW_MODES.VISIBLE,
+          },
+          {
+            label: i18n.t('packages_dag_field_processor_view_masked', {
+              count: viewCounts.value.masked,
+            }),
+            value: FIELD_VIEW_MODES.MASKED,
           },
         ])
 
-        const filterFieldList = computed(() => {
-          const search = config.searchField.trim().toLowerCase()
-          if (search) {
-            return tableList.value.filter((v) => {
-              const str = `${v.sourceFieldName}${
-                v.targetFieldName
-              }`.toLowerCase()
-              return str.includes(search)
-            })
-          } else {
-            return tableList.value
-          }
+        const validCheckedFieldNames = computed(() =>
+          pruneCheckedFieldNames(tableList.value, checkedFieldNames.value),
+        )
+
+        const effectiveViewMode = computed(
+          () =>
+            normalizeFieldViewMode(viewMode.value, {
+              disabled: !!props.disabled,
+              totalChecked: validCheckedFieldNames.value.size,
+            }) as FieldViewMode,
+        )
+
+        const filterFieldList = computed(() =>
+          filterFieldsByViewAndSearch(tableList.value, {
+            viewMode: effectiveViewMode.value,
+            search: config.searchField,
+            checkedFieldNames: validCheckedFieldNames.value,
+          }),
+        )
+
+        const checkedSummary = computed(() =>
+          getCheckedSelectionSummary(
+            tableList.value,
+            filterFieldList.value,
+            validCheckedFieldNames.value,
+          ),
+        )
+
+        const visibleSelectedFields = computed(
+          () => checkedSummary.value.visibleCheckedRows,
+        )
+
+        const showSelectionBar = computed(
+          () => !props.disabled && checkedSummary.value.totalChecked > 0,
+        )
+
+        const selectionBarSnapshot = reactive({
+          totalChecked: 0,
+          hiddenChecked: 0,
+          isCheckedView: false,
         })
 
-        let fieldsMapping = form.values.fieldsMapping
+        watch(
+          () => [
+            checkedSummary.value.totalChecked,
+            checkedSummary.value.hiddenChecked,
+            effectiveViewMode.value === FIELD_VIEW_MODES.CHECKED,
+          ],
+          ([totalChecked, hiddenChecked, isCheckedView]) => {
+            if (totalChecked > 0) {
+              selectionBarSnapshot.totalChecked = totalChecked as number
+              selectionBarSnapshot.hiddenChecked = hiddenChecked as number
+              selectionBarSnapshot.isCheckedView = isCheckedView as boolean
+            }
+          },
+          { immediate: true },
+        )
+
+        let fieldsMapping = form.values.fieldsMapping || []
         const restOp = {
           prefix: '',
           suffix: '',
@@ -883,6 +1017,7 @@ export const FieldRenameProcessor = connect(
           data.forEach((t) => {
             if (!map[t.sourceFieldName]) {
               map[t.sourceFieldName] = {
+                ...t,
                 sourceFieldName: t?.sourceFieldName,
                 targetFieldName: t?.targetFieldName,
                 isShow: t.isShow,
@@ -903,6 +1038,7 @@ export const FieldRenameProcessor = connect(
         }
         //更新字段名 生成配置
         const doUpdateField = (row, target, val) => {
+          fieldsMapping = form.values.fieldsMapping || fieldsMapping || []
           const map = mapping(fieldsMapping) || {}
           const qualifiedName = config.selectTableRow?.sourceQualifiedName
           const sourceObjectName = config.selectTableRow?.sourceObjectName
@@ -939,29 +1075,72 @@ export const FieldRenameProcessor = connect(
           map[qualifiedName].fields = toList(fields)
           fieldsMapping = toList(map)
 
-          form.values.fieldsMapping = fieldsMapping
-          // emit('change', fieldsMapping)
+          form.setValuesIn('fieldsMapping', fieldsMapping)
+          emit('change', fieldsMapping)
         }
 
         //选择右侧字段
-        const doSelectionField = (value) => {
-          config.checkedFields = value
+        const doSelectionField = (rows: FieldMappingRow[]) => {
+          checkedFieldNames.value = new Set(
+            rows.map((row) => row.sourceFieldName),
+          )
+          if (
+            checkedFieldNames.value.size === 0 &&
+            viewMode.value === FIELD_VIEW_MODES.CHECKED
+          ) {
+            viewMode.value = FIELD_VIEW_MODES.ALL
+          }
         }
 
-        // 清空选中字段
-        const doClearSelection = () => {
-          config.checkedFields = []
+        const clearCheckedSelection = () => {
+          tableRef.value?.clearSelection()
+          checkedFieldNames.value = new Set()
+          if (viewMode.value === FIELD_VIEW_MODES.CHECKED) {
+            viewMode.value = FIELD_VIEW_MODES.ALL
+          }
+        }
+
+        const toggleCheckedOnlyView = () => {
+          if (effectiveViewMode.value === FIELD_VIEW_MODES.CHECKED) {
+            viewMode.value = FIELD_VIEW_MODES.ALL
+          } else {
+            config.searchField = ''
+            viewMode.value = FIELD_VIEW_MODES.CHECKED
+          }
         }
 
         const updateView = (index) => {
-          tableRef.value?.clearSelection()
+          const prevQualifiedName = config.selectTableRow?.sourceQualifiedName
+          const nextTable = list.value[index]
+          const isSameTable =
+            Boolean(prevQualifiedName) &&
+            prevQualifiedName === nextTable?.sourceQualifiedName
+
           config.position = index
-          config.selectTableRow = list.value[index]
-          config.target = config.selectTableRow?.fieldsMapping || []
-          tableList.value = config.target
+          config.selectTableRow = nextTable
+          tableList.value = config.selectTableRow?.fieldsMapping || []
           config.fieldCount =
             config.selectTableRow?.sourceFieldCount -
               config.selectTableRow?.userDeletedNum || 0
+
+          if (isSameTable) {
+            const validKeys = new Set(
+              tableList.value.map((field) => field.sourceFieldName),
+            )
+            tableRef.value?.pruneSelections(validKeys)
+            checkedFieldNames.value = pruneCheckedFieldNames(
+              tableList.value,
+              checkedFieldNames.value,
+            )
+            if (
+              checkedFieldNames.value.size === 0 &&
+              viewMode.value === FIELD_VIEW_MODES.CHECKED
+            ) {
+              viewMode.value = FIELD_VIEW_MODES.ALL
+            }
+          } else {
+            clearCheckedSelection()
+          }
         }
 
         //单个修改字段名
@@ -975,6 +1154,9 @@ export const FieldRenameProcessor = connect(
         const doOperationRest = () => {
           fieldsMapping = []
           Object.assign(fieldsOperation, defaultOperation)
+          config.searchField = ''
+          viewMode.value = FIELD_VIEW_MODES.ALL
+          clearCheckedSelection()
           resetTable({
             taskId: route.params.id,
             nodeId: props.nodeId,
@@ -1101,11 +1283,7 @@ export const FieldRenameProcessor = connect(
           )
         }
 
-        const showBatchRemove = computed(() => {
-          return config.checkedFields.some((field) => !!field.isShow)
-        })
-
-        const restoreFields = (fields) => {
+        const restoreFields = (fields: FieldMappingRow[]) => {
           const qualifiedName = config.selectTableRow?.sourceQualifiedName
           const selectedFieldNames = fields.map(
             (field) => field.sourceFieldName,
@@ -1126,7 +1304,11 @@ export const FieldRenameProcessor = connect(
           updateDeletedNum(config.selectTableRow)
         }
 
-        const updateFieldsShow = (isShow) => {
+        const batchRemove = () => {
+          const fields = visibleSelectedFields.value
+          if (fields.length === 0) return
+
+          fieldsMapping = form.values.fieldsMapping || fieldsMapping || []
           const qualifiedName = config.selectTableRow?.sourceQualifiedName
           let table = fieldsMapping.find(
             (map) => map.qualifiedName === qualifiedName,
@@ -1149,41 +1331,103 @@ export const FieldRenameProcessor = connect(
             fieldsMapping.push(table)
           }
 
-          const selectedFieldNames = new Set(
-            config.checkedFields.map((field) => field.sourceFieldName),
-          )
-          const selectedFields = tableList.value.filter((field) =>
-            selectedFieldNames.has(field.sourceFieldName),
-          )
           const fieldMap = mappingField(table.fields) || {}
-          selectedFields.forEach((field) => {
-            field.isShow = isShow
+          fields.forEach((field) => {
+            field.isShow = false
             fieldMap[field.sourceFieldName] = {
               sourceFieldName: field.sourceFieldName,
               targetFieldName: field.targetFieldName,
-              isShow,
+              isShow: false,
               migrateType: 'custom',
             }
           })
 
           table.fields = toList(fieldMap)
-          form.fieldsMapping = fieldsMapping
+          form.setValuesIn('fieldsMapping', fieldsMapping)
           emit('change', fieldsMapping)
           updateDeletedNum(config.selectTableRow)
         }
 
-        const batchRemove = () => {
-          updateFieldsShow(false)
+        const renderEmptyState = () => {
+          const hasSearch = Boolean(config.searchField.trim())
+          const isFilteredView =
+            effectiveViewMode.value !== FIELD_VIEW_MODES.ALL
+          let description = i18n.t('packages_dag_field_processor_empty_search')
+          if (
+            !hasSearch &&
+            effectiveViewMode.value === FIELD_VIEW_MODES.VISIBLE
+          ) {
+            description = i18n.t('packages_dag_field_processor_empty_visible')
+          } else if (
+            !hasSearch &&
+            effectiveViewMode.value === FIELD_VIEW_MODES.MASKED
+          ) {
+            description = i18n.t('packages_dag_field_processor_empty_masked')
+          }
+
+          return (
+            <div class="field-empty-state flex flex-column align-center justify-content-center gap-2 py-6 px-4 text-center">
+              <span class="field-empty-state__text">{description}</span>
+              {(hasSearch || isFilteredView) && (
+                <ElButton
+                  size="small"
+                  text
+                  type="primary"
+                  onClick={() => {
+                    config.searchField = ''
+                    viewMode.value = FIELD_VIEW_MODES.ALL
+                  }}
+                >
+                  {i18n.t('packages_dag_field_processor_show_all_fields')}
+                </ElButton>
+              )}
+            </div>
+          )
         }
 
-        const batchShow = () => {
-          restoreFields(config.checkedFields)
+        const batchShow = async () => {
+          const fields = visibleSelectedFields.value
+          if (fields.length === 0) return
+
+          const table = config.selectTableRow
+          try {
+            await ElMessageBox.confirm(
+              i18n.t('packages_dag_field_processor_batch_restore_warning', {
+                count: fields.length,
+              }),
+              i18n.t('public_message_title_prompt'),
+              {
+                type: 'warning',
+                confirmButtonText: i18n.t('public_button_confirm'),
+                cancelButtonText: i18n.t('public_button_cancel'),
+              },
+            )
+          } catch {
+            return
+          }
+
+          if (config.selectTableRow === table) {
+            restoreFields(fields)
+          }
         }
+
+        const batchActionState = computed(() => {
+          const count = visibleSelectedFields.value.length
+          return {
+            disabled: props.disabled || count === 0,
+            maskLabel: i18n.t('packages_dag_field_processor_batch_mask', {
+              count,
+            }),
+            restoreLabel: i18n.t('packages_dag_field_processor_batch_restore', {
+              count,
+            }),
+          }
+        })
 
         const renderOperationHeader = () => (
           <div class="field-bulk-actions flex align-center justify-content-center gap-1">
             <ElTooltip
-              content={i18n.t('packages_form_field_processor_index_pingbi')}
+              content={batchActionState.value.maskLabel}
               placement="top"
               disabled={props.disabled}
               enterable={false}
@@ -1191,10 +1435,8 @@ export const FieldRenameProcessor = connect(
             >
               <ElButton
                 class="field-bulk-button"
-                aria-label={i18n.t(
-                  'packages_form_field_processor_index_pingbi',
-                )}
-                disabled={props.disabled || config.checkedFields.length === 0}
+                aria-label={batchActionState.value.maskLabel}
+                disabled={batchActionState.value.disabled}
                 text
                 type="primary"
                 onClick={batchRemove}
@@ -1203,7 +1445,7 @@ export const FieldRenameProcessor = connect(
               </ElButton>
             </ElTooltip>
             <ElTooltip
-              content={i18n.t('packages_form_field_processor_index_huifu')}
+              content={batchActionState.value.restoreLabel}
               placement="top"
               disabled={props.disabled}
               enterable={false}
@@ -1211,8 +1453,8 @@ export const FieldRenameProcessor = connect(
             >
               <ElButton
                 class="field-bulk-button"
-                aria-label={i18n.t('packages_form_field_processor_index_huifu')}
-                disabled={props.disabled || config.checkedFields.length === 0}
+                aria-label={batchActionState.value.restoreLabel}
+                disabled={batchActionState.value.disabled}
                 text
                 type="primary"
                 onClick={batchShow}
@@ -1228,6 +1470,15 @@ export const FieldRenameProcessor = connect(
             ...fieldsOperation,
           })
         }
+
+        watch(
+          () => props.disabled,
+          (disabled) => {
+            if (disabled) {
+              clearCheckedSelection()
+            }
+          },
+        )
 
         watch(
           () => dataflowStore.transformLoading,
@@ -1366,7 +1617,7 @@ export const FieldRenameProcessor = connect(
                       {{
                         prefix: () => (
                           <ElIcon>
-                            <ElIconSearch />
+                            <ILucideSearch />
                           </ElIcon>
                         ),
                       }}
@@ -1452,7 +1703,7 @@ export const FieldRenameProcessor = connect(
                   </ElPagination>
                 </div>
                 <div class="main pt-0">
-                  <div class="flex p-2 px-0">
+                  <div class="field-toolbar flex flex-column gap-2 py-2">
                     <div class="flex field-search-input-wrap">
                       <ElInput
                         placeholder={i18n.t(
@@ -1462,30 +1713,45 @@ export const FieldRenameProcessor = connect(
                         modelValue={config.searchField}
                         onInput={(val) => {
                           config.searchField = val
-                          doSearchField()
                         }}
                       >
                         {{
                           prefix: () => (
                             <ElIcon>
-                              <ElIconSearch />
+                              <ILucideSearch />
                             </ElIcon>
                           ),
                         }}
                       </ElInput>
                     </div>
+                    <ElSegmented
+                      block
+                      class="field-view-segmented"
+                      modelValue={
+                        effectiveViewMode.value === FIELD_VIEW_MODES.CHECKED
+                          ? ''
+                          : effectiveViewMode.value
+                      }
+                      options={viewOptions.value}
+                      onChange={(val) => {
+                        if (val) viewMode.value = val as FieldViewMode
+                      }}
+                    />
                   </div>
                   <VirtualList
                     ref={tableRef}
                     data={filterFieldList.value}
                     columns={columns.value}
                     item-key="sourceFieldName"
+                    disabled={!!props.disabled}
                     row-class-name={tableRowClassName}
                     onSelectionChange={doSelectionField}
-                    onClearSelection={doClearSelection}
                     class={[
                       'field-processor-list bg-light dark:bg-white/5 rounded-xl flex-fill h-0',
-                      { 'is-disabled': props.disabled },
+                      {
+                        'is-disabled': props.disabled,
+                        'has-selection-bar': showSelectionBar.value,
+                      },
                     ]}
                   >
                     {{
@@ -1493,8 +1759,82 @@ export const FieldRenameProcessor = connect(
                       targetFieldName: renderNode,
                       operation: renderOpNode,
                       operationHeader: renderOperationHeader,
+                      empty: renderEmptyState,
                     }}
                   </VirtualList>
+                  <Transition name="field-action-bar">
+                    {showSelectionBar.value && (
+                      <div class="field-selection-bar" role="toolbar">
+                        <div class="field-selection-bar__pill">
+                          <div class="field-selection-bar__prefix">
+                            <span class="field-selection-bar__count">
+                              {i18n.t(
+                                'packages_dag_field_processor_checked_summary',
+                                {
+                                  count: selectionBarSnapshot.totalChecked,
+                                },
+                              )}
+                            </span>
+                            {selectionBarSnapshot.hiddenChecked > 0 && (
+                              <span class="field-selection-bar__hidden">
+                                {i18n.t(
+                                  'packages_dag_field_processor_checked_hidden_tip',
+                                  {
+                                    count: selectionBarSnapshot.hiddenChecked,
+                                  },
+                                )}
+                              </span>
+                            )}
+                          </div>
+                          <span class="field-selection-bar__divider" />
+                          <div class="field-selection-bar__content">
+                            <ElButton
+                              size="small"
+                              text
+                              type="primary"
+                              class={[
+                                'field-selection-bar__btn',
+                                {
+                                  'is-active':
+                                    selectionBarSnapshot.isCheckedView,
+                                },
+                              ]}
+                              onClick={toggleCheckedOnlyView}
+                            >
+                              {i18n.t(
+                                selectionBarSnapshot.isCheckedView
+                                  ? 'packages_dag_field_processor_exit_checked'
+                                  : 'packages_dag_field_processor_view_checked',
+                              )}
+                            </ElButton>
+                          </div>
+                          <span class="field-selection-bar__divider" />
+                          <div class="field-selection-bar__suffix">
+                            <ElTooltip
+                              content={i18n.t(
+                                'packages_form_table_rename_index_qingkong',
+                              )}
+                              placement="top"
+                              enterable={false}
+                              hideAfter={0}
+                            >
+                              <ElButton
+                                size="small"
+                                text
+                                circle
+                                icon={IconLucideX}
+                                aria-label={i18n.t(
+                                  'packages_form_table_rename_index_qingkong',
+                                )}
+                                class="field-selection-bar__clear"
+                                onClick={clearCheckedSelection}
+                              />
+                            </ElTooltip>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </Transition>
                 </div>
               </div>
             </div>
