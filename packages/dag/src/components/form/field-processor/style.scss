@@ -55,7 +55,7 @@
   }
   .task-form-body {
     display: flex;
-    height: 80vh;
+    height: clamp(320px, calc(100vh - 356px), 760px);
     border: 1px solid var(--border-light);
     border-radius: 4px;
     .task-form-left {
@@ -120,6 +120,7 @@
       }
     }
     .main {
+      position: relative;
       display: flex;
       flex: 1;
       min-width: 0;
@@ -172,6 +173,13 @@
       .column-index .cell {
         padding-left: 0;
         padding-right: 0;
+      }
+
+      &.has-selection-bar {
+        .vue-recycle-scroller {
+          padding-bottom: 56px;
+          box-sizing: border-box;
+        }
       }
 
       &.is-disabled {
@@ -235,6 +243,172 @@
     }
     .row-deleted {
       color: var(--color-disable);
+
+      .field-name-text,
+      .col-new-field-name {
+        text-decoration: line-through;
+      }
+    }
+    .field-toolbar {
+      flex-shrink: 0;
+      padding: 8px 0;
+      gap: 8px;
+    }
+    .field-view-segmented {
+      width: 100%;
+
+      .el-segmented__item {
+        padding: 0 8px;
+      }
+    }
+    .field-selection-bar {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 22px;
+      z-index: 10;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+
+      &__pill {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 100%;
+        min-height: 38px;
+        padding: 5px 6px 5px 14px;
+        border: none;
+        border-radius: 9999px;
+        font-size: 12px;
+        line-height: 18px;
+        background: var(--el-bg-color-overlay);
+        backdrop-filter: blur(12px);
+        box-shadow:
+          0 12px 32px -4px rgb(15 23 42 / 14%),
+          0 4px 12px -2px rgb(15 23 42 / 8%),
+          0 1px 3px rgb(15 23 42 / 6%);
+      }
+
+      &__prefix {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      &__count {
+        color: var(--text-normal);
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      &__hidden {
+        color: var(--text-light);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      &__content,
+      &__suffix {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+      }
+
+      &__divider {
+        width: 1px;
+        height: 14px;
+        background: var(--el-border-color-lighter);
+        flex-shrink: 0;
+      }
+
+      &__btn {
+        height: 26px;
+        padding: 0 10px;
+        font-size: 12px;
+        border-radius: 9999px;
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease,
+          transform 0.12s ease;
+
+        &:active {
+          transform: scale(0.96);
+        }
+
+        &.is-active {
+          background: var(--bg-disactive);
+          color: var(--color-primary);
+          font-weight: 500;
+        }
+      }
+
+      &__clear {
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        color: var(--text-light);
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease,
+          transform 0.12s ease;
+
+        &:hover {
+          color: var(--text-normal);
+        }
+
+        &:active {
+          transform: scale(0.94);
+        }
+      }
+    }
+
+    .field-action-bar-enter-active {
+      transition:
+        opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.3s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    .field-action-bar-leave-active {
+      transition:
+        opacity 0.16s cubic-bezier(0.4, 0, 1, 1),
+        transform 0.18s cubic-bezier(0.4, 0, 1, 1);
+    }
+
+    .field-action-bar-enter-from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.94);
+    }
+
+    .field-action-bar-leave-to {
+      opacity: 0;
+      transform: translateY(12px) scale(0.95);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .field-action-bar-enter-active,
+      .field-action-bar-leave-active {
+        transition: opacity 0.15s ease;
+      }
+
+      .field-action-bar-enter-from,
+      .field-action-bar-leave-to {
+        transform: none;
+      }
+    }
+    .field-empty-state {
+      color: var(--text-light);
+      font-size: 12px;
+      line-height: 20px;
+
+      &__text {
+        color: var(--text-light);
+      }
     }
     .color-darkorange {
       color: darkorange;
