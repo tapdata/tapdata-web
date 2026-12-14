@@ -34,6 +34,10 @@ export default {
       type: String,
       default: 'dark',
     },
+    disabled: {
+      type: Boolean,
+      default: false,
+    },
   },
   emits: ['selection-change', 'clear-selection'],
   data() {
@@ -95,7 +99,6 @@ export default {
   },
   watch: {
     data: {
-      deep: true,
       handler(v) {
         v && this.fetch()
       },
@@ -108,13 +111,26 @@ export default {
   methods: {
     fetch() {
       if (!this.remoteMethod) {
-        this.list = cloneDeep(this.data)
+        this.list = Array.isArray(this.data) ? [...this.data] : []
         return
       }
     },
 
     refreshData(data = this.data) {
-      this.list = cloneDeep(data)
+      this.list = Array.isArray(data) ? [...data] : []
+    },
+
+    pruneSelections(validKeys) {
+      if (!validKeys) return
+      const keySet =
+        validKeys instanceof Set ? validKeys : new Set(validKeys || [])
+      const next = this.selections.filter((row) =>
+        keySet.has(row[this.itemKey]),
+      )
+      if (next.length !== this.selections.length) {
+        this.selections = next
+        $emit(this, 'selection-change', this.selections)
+      }
     },
 
     getRowNumber(item, index) {
@@ -271,7 +287,7 @@ export default {
             <ElCheckbox
               :model-value="checkAll"
               :indeterminate="isIndeterminate"
-              :disabled="list.length === 0"
+              :disabled="disabled || list.length === 0"
               @change="handleCheckAll($event)"
             />
           </div>
@@ -283,7 +299,14 @@ export default {
       </div>
     </div>
     <div class="body-wrapper">
+      <div
+        v-if="list.length === 0 && $slots.empty"
+        class="virtual-list-empty flex align-center justify-content-center h-100"
+      >
+        <slot name="empty" />
+      </div>
       <DynamicScroller
+        v-else
         ref="virtualScroller"
         :items="list"
         :key-field="itemKey"
@@ -333,6 +356,7 @@ export default {
                   <template v-else-if="colItem.type === 'selection'">
                     <ElCheckbox
                       :model-value="getCheckboxValue(item)"
+                      :disabled="disabled"
                       @change="toggleRowSelection(item, $event)"
                     />
                   </template>
