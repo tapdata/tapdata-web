@@ -1352,4 +1352,15 @@ export default {
     'Restore selected fields ({count})',
   packages_dag_field_processor_batch_restore_warning:
     'Restoring these fields ({count}) will clear their custom names and visibility settings.',
+  packages_dag_field_processor_view_all: 'All ({count})',
+  packages_dag_field_processor_view_visible: 'Visible ({count})',
+  packages_dag_field_processor_view_masked: 'Masked ({count})',
+  packages_dag_field_processor_checked_summary: '{count} checked',
+  packages_dag_field_processor_checked_hidden_tip: '{count} outside filter',
+  packages_dag_field_processor_view_checked: 'Checked only',
+  packages_dag_field_processor_exit_checked: 'Exit filter',
+  packages_dag_field_processor_empty_visible: 'No visible fields',
+  packages_dag_field_processor_empty_masked: 'No masked fields',
+  packages_dag_field_processor_empty_search: 'No matching fields',
+  packages_dag_field_processor_show_all_fields: 'View all fields',
 }
