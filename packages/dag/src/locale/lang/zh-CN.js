@@ -705,6 +705,8 @@ export default {
     '开启自定义SQL/过滤设置后，不支持开启全量断点续传。',
   packages_dag_task_old_version_confirm:
     '检测到当前任务有更新，请刷新页面加载最新版本',
+  packages_dag_file_schema_refresh_superseded:
+    '本次文件模型刷新已被后续请求取代。',
   packages_dag_date_processor: '时间运算',
   packages_dag_date_processor_data_types: '请选择您要运算的时间类型',
   packages_dag_date_processor_method: '请选择运算方式',
