@@ -68,6 +68,7 @@ function setup({ post, get, getModel } = {}) {
     submissions,
     polls,
     reads,
+    isVersionConflict: module.exports.isFileSchemaVersionConflict,
     refresh: (isCurrent = () => true) =>
       module.exports.refreshFileSchema(
         'task-1',
@@ -127,11 +128,8 @@ test('reuses the same request and version after an ambiguous network error', asy
 
 test('retains HTTP conflict errors without re-submitting', async () => {
   for (const code of ['TASK_VERSION_CHANGED', 'REFRESH_REQUEST_REUSED']) {
-    const error = Object.assign(new Error('Conflict'), {
-      isAxiosError: true,
-      response: { status: 409, data: { code } },
-    })
-    const { refresh, submissions, polls } = setup({
+    const error = { code, message: 'Conflict' }
+    const { refresh, submissions, polls, isVersionConflict } = setup({
       post() {
         throw error
       },
@@ -139,6 +137,39 @@ test('retains HTTP conflict errors without re-submitting', async () => {
     await assert.rejects(refresh, (reason) => reason === error)
     assert.equal(submissions.length, 1)
     assert.equal(polls.length, 0)
+    assert.equal(isVersionConflict(error), code === 'TASK_VERSION_CHANGED')
+  }
+})
+
+test('recognizes a version conflict after the request client unwraps HTTP errors', async () => {
+  const requestSource = readFileSync(
+    new URL(
+      '../../../../../request/src/request-client/request-client.ts',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  const { outputText } = ts.transpileModule(requestSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  })
+  const module = { exports: {} }
+  new Function('require', 'exports', outputText)(() => ({}), module.exports)
+  const client = Object.create(module.exports.RequestClient.prototype)
+  const body = { code: 'TASK_VERSION_CHANGED', message: 'Task changed' }
+  client.instance = () =>
+    Promise.reject({ response: { status: 409, data: body } })
+  const { isVersionConflict } = setup()
+  await assert.rejects(
+    () => client.post('/api/task/task-1/nodes/node-2/file-schema-refresh', {}),
+    (error) => error === body && isVersionConflict(error),
+  )
+  for (const error of [
+    null,
+    undefined,
+    'TASK_VERSION_CHANGED',
+    new Error('Network error'),
+  ]) {
+    assert.equal(isVersionConflict(error), false)
   }
 })
 

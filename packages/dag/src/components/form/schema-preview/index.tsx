@@ -12,7 +12,6 @@ import { mapFieldsData, useField, useForm } from '@tap/form'
 import { getUpdateConditionFields } from '@tap/form/src/components/field-select/FieldSelect'
 import { computed as reactiveComputed } from '@tap/form/src/shared/reactive'
 import { useI18n } from '@tap/i18n'
-import { isAxiosError } from 'axios'
 import { cloneDeep, debounce, isEqual } from 'lodash-es'
 import { computed, defineComponent, onUnmounted, ref } from 'vue'
 import { useSchemaEffect } from '../../../hooks/useAfterTaskSaved'
@@ -24,7 +23,10 @@ import {
 } from '../../../util'
 import FieldRuleDialog from '../field-inference/Dialog.vue'
 import FieldList from '../field-inference/List.vue'
-import { refreshFileSchema } from './file-schema-refresh'
+import {
+  isFileSchemaVersionConflict,
+  refreshFileSchema,
+} from './file-schema-refresh'
 import './style.scss'
 
 export const SchemaPreview = defineComponent({
@@ -456,11 +458,7 @@ export const SchemaPreview = defineComponent({
       } catch (error) {
         if (!isCurrent()) return
         if (isFileRefresh) {
-          if (
-            isAxiosError<{ code?: string }>(error) &&
-            error.response?.status === 409 &&
-            error.response.data?.code === 'TASK_VERSION_CHANGED'
-          ) {
+          if (isFileSchemaVersionConflict(error)) {
             ElMessage.warning(taskVersionChanged())
           } else {
             ElMessage.error(loadFailed)

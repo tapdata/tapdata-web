@@ -9,6 +9,15 @@ import { isAxiosError } from 'axios'
 const POLL_INTERVAL_MS = 2000
 const POLL_TIMEOUT_MS = 120_000
 
+export function isFileSchemaVersionConflict(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'TASK_VERSION_CHANGED'
+  )
+}
+
 export async function refreshFileSchema(
   taskId: string,
   nodeId: string,
