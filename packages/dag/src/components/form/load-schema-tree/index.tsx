@@ -1,34 +1,37 @@
+import { LifeCycleTypes } from '@formily/core'
 import { observer } from '@formily/reactive-vue'
-import { getConnectionNoSchema } from '@tap/api/src/core/connections'
-import {
-  fetchMetadataInstances,
-  getNodeSchema,
-} from '@tap/api/src/core/metadata-instances'
-import { callProxy } from '@tap/api/src/core/proxy'
 import { getTaskById } from '@tap/api/src/core/task'
 import { useForm } from '@tap/form'
 import i18n from '@tap/i18n'
-
-import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { cloneDeep, isEqual } from 'lodash-es'
+import { defineComponent, onUnmounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useDataflowStore } from '../../../stores/dataflow.store'
+import { discoverFileModel } from './file-model'
 import './style.scss'
+
+function getErrorMessage(error: unknown) {
+  const details = error as
+    | { data?: { message?: string }; message?: string }
+    | undefined
+  return details?.data?.message || details?.message
+}
 
 export const loadSchemaTree = observer(
   defineComponent({
     props: ['findParentNode', 'value', 'tableNameField'],
     setup(props) {
       const dataflowStore = useDataflowStore()
+      const route = useRoute()
       const formRef = useForm()
       const form = formRef.value
       const loading = ref(false)
-      const fieldList = ref()
-      fieldList.value = form.getValuesIn('loadSchemaTree')
       const title = i18n.t('packages_form_load_schema_tree_button_title')
       const nodeId = form.getValuesIn('id')
       const errorMsg = ref('')
-      const loadStatus = ref('')
-      const isTransformed = ref(true)
+      const loadStatus = ref(false)
       const formIsChange = ref(false)
+      let unmounted = false
 
       watch(
         () => dataflowStore.editVersion,
@@ -37,127 +40,104 @@ export const loadSchemaTree = observer(
         },
       )
 
-      async function getTask() {
-        const taskId = dataflowStore.dataflow?.taskId
-        const { parent_task_sign } = this.$route.query || {}
-        return await getTaskById(taskId, {}, { parent_task_sign })
+      function getTask(taskId: string) {
+        const { parent_task_sign } = route.query || {}
+        return getTaskById(taskId, {}, { parent_task_sign })
       }
 
-      let timer
+      function showLoadError(message = '') {
+        loadStatus.value = true
+        errorMsg.value = message
+      }
 
-      async function getSchemaData(check = false) {
-        if (check) {
-          const { transformed } = (await getTask()) || {}
-          isTransformed.value = !!transformed
-          if (!isTransformed.value) {
-            timer && clearTimeout(timer)
-            timer = setTimeout(() => {
-              getSchemaData(check)
-            }, 2000)
-            return
-          }
+      const subscription = form.subscribe(({ type }) => {
+        if (type === 'file-model-previewed') {
+          formIsChange.value = false
+          loadStatus.value = false
         }
-        getNodeSchema(nodeId)
-          .then((data) => {
-            fieldList.value = data?.[0]?.fields || []
-          })
-          .finally(() => {
-            loading.value = false
-          })
-      }
-
-      function handleLoadSchema() {
-        const getState = form.getState()
-        const formValues = getState?.values || {}
-        const { nodeConfig, connectionId } = formValues
-        const { tableNameField } = props
-        const params = {
-          className: 'DiscoverSchemaService',
-          method: 'discoverSchema',
-          nodeId,
-          args: [
-            connectionId,
-            Object.assign({ file: 'file', nodeId }, nodeConfig),
-          ],
-        }
-        loading.value = true
-        isTransformed.value = true
-        form
-          .validate()
-          .then(() => {
-            callProxy(params)
-              .then(() => {
-                const filter = {
-                  where: {
-                    'source.id': connectionId,
-                    meta_type: {
-                      in: ['collection', 'table'],
-                    },
-                    is_deleted: false,
-                    sourceType: 'SOURCE',
-                    original_name: {
-                      neq: '',
-                    },
-                  },
-                  page: 1,
-                  size: 20,
-                  fields: {
-                    original_name: true,
-                  },
-                  order: ['original_name ASC'],
-                }
-                getConnectionNoSchema(connectionId).then((con) => {
-                  if (con.loadFieldErrMsg) {
-                    errorMsg.value = con.loadFieldErrMsg
-                    loadStatus.value = true
-                    loading.value = false
-                  } else {
-                    fetchMetadataInstances(filter)
-                      .then((metaData) => {
-                        const table = metaData.items?.[0]?.original_name
-                        form.setValuesIn(tableNameField || 'tableName', '')
-                        setTimeout(() => {
-                          form.setValuesIn(tableNameField || 'tableName', table)
-                          isTransformed.value = false
-                          const unwatchSaving = watch(
-                            () => dataflowStore.taskSaving,
-                            (v) => {
-                              if (!v) {
-                                getSchemaData(true)
-                                unwatchSaving()
-                              }
-                            },
-                          )
-                        }, 3000)
-                      })
-                      .finally(() => {
-                        loadStatus.value = false
-                        loading.value = false
-                      })
-                  }
-                })
-              })
-              .catch((error) => {
-                loadStatus.value = true
-                const msg = error?.data?.message
-                errorMsg.value = msg
-                ElMessage.error(msg)
-                loading.value = false
-              })
-          })
-          .catch(() => {
-            ElMessage.error(i18n.t('packages_form_qingjianchajiedian'))
-            loading.value = false
-          })
-      }
-
-      onMounted(() => {
-        loading.value = true
-        getSchemaData()
       })
 
+      async function handleLoadSchema() {
+        if (loading.value) return
+
+        const pageVersion = dataflowStore.pageVersion
+        const { connectionId } = form.values
+        const nodeConfig = cloneDeep(form.values.nodeConfig)
+        const isCurrent = () =>
+          !unmounted &&
+          dataflowStore.pageVersion === pageVersion &&
+          form.values.id === nodeId &&
+          form.values.connectionId === connectionId &&
+          isEqual(form.values.nodeConfig, nodeConfig)
+        const fieldName = props.tableNameField || 'tableName'
+        loading.value = true
+        loadStatus.value = false
+        errorMsg.value = ''
+
+        try {
+          try {
+            await form.validate()
+          } catch {
+            if (isCurrent()) {
+              ElMessage.error(i18n.t('packages_form_qingjianchajiedian'))
+            }
+            return
+          }
+          if (!isCurrent()) return
+
+          const table = await discoverFileModel(
+            connectionId,
+            nodeId,
+            nodeConfig,
+            isCurrent,
+          )
+          if (!isCurrent()) return
+
+          const taskId =
+            dataflowStore.dataflow?.taskId || dataflowStore.dataflow?.id
+          if (!table || !taskId) {
+            showLoadError()
+            return
+          }
+
+          const previousTable = form.getValuesIn(fieldName)
+          if (previousTable !== table) {
+            form.setValuesIn(fieldName, table)
+          }
+          form.notify(LifeCycleTypes.ON_FORM_INPUT_CHANGE)
+          const isCurrentTable = () =>
+            isCurrent() && form.getValuesIn(fieldName) === table
+          const result = await dataflowStore.saveFileModel(
+            () => getTask(taskId),
+            isCurrentTable,
+          )
+          if (!isCurrentTable()) return
+          if (result === 'stale') return
+          if (result !== 'ready') {
+            if (result === 'failed' && previousTable !== table) {
+              form.setValuesIn(fieldName, previousTable)
+              form.notify(LifeCycleTypes.ON_FORM_INPUT_CHANGE)
+            }
+            showLoadError()
+            return
+          }
+
+          form.notify('file-model-loaded', {
+            modelName: table,
+            isCurrent: isCurrentTable,
+          })
+        } catch (error) {
+          if (isCurrent()) showLoadError(getErrorMessage(error))
+        } finally {
+          if (!unmounted) {
+            loading.value = false
+          }
+        }
+      }
+
       onUnmounted(() => {
-        timer && clearTimeout(timer)
+        unmounted = true
+        form.unsubscribe(subscription)
       })
 
       const loadStatusDom = () => {
@@ -211,31 +191,6 @@ export const loadSchemaTree = observer(
               {loadStatusDom()}
               {formValuesChangeDom()}
             </div>
-            {/*<el-tree
-              loading={loading.value}
-              ref="tree"
-              data={fieldList.value}
-              node-key="id"
-              default-expand-all={true}
-              class="schema-tree"
-              scopedSlots={{
-                default: ({ data }) => (
-                  <span class="row" slot-scope="{  data }">
-                    <span class="inline-block" style="width: 20px">
-                      {data.primary_key_position > 0 ? (
-                        <VIcon size="12" class="text-warning ml-1">
-                          key
-                        </VIcon>
-                      ) : (
-                        ''
-                      )}
-                    </span>
-                    <span>{data.field_name}</span>
-                    <span class="schema-tree__type ml-2 color-light">{data.data_type}</span>
-                  </span>
-                )
-              }}
-            ></el-tree>*/}
           </div>
         )
       }

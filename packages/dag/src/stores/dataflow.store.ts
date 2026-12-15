@@ -24,6 +24,11 @@ import { markRaw, reactive, ref, shallowRef } from 'vue'
 import { alarmSettingKeys, DEFAULT_SETTINGS } from '../constants'
 import { CustomProcessor } from '../nodes/extends/CustomProcessor'
 import { allResourceIns as resourceIns } from '../nodes/loader'
+import {
+  saveAndWaitForTransform,
+  type LastPatch,
+  type ReadTransform,
+} from './file-model-save'
 
 const isDaas = import.meta.env.VUE_APP_PLATFORM === 'DAAS'
 
@@ -102,9 +107,9 @@ export const useDataflowStore = defineStore('dataflow', () => {
   const pdkSchemaFreeMap = shallowRef({})
   const pdkDoubleActiveMap = shallowRef({})
   const pdkId2Hash = shallowRef({})
-  const editVersion = ref(null)
+  const editVersion = ref<string | null>(null)
   const pageVersion = ref(Date.now().toString())
-  const selectedNode = ref(null)
+  const selectedNode = ref<Node | null>(null)
   const selectedNodeId = ref(null)
   const locatedNodeId = ref('')
   const lastClickPosition = ref<[number, number]>([0, 0])
@@ -249,6 +254,7 @@ export const useDataflowStore = defineStore('dataflow', () => {
   }
 
   function setDataflow(data: any) {
+    lastPatch = undefined
     Object.assign(dataflow, data)
     makeStatusAndDisabled(dataflow)
   }
@@ -321,14 +327,63 @@ export const useDataflowStore = defineStore('dataflow', () => {
   }
 
   const taskSaving = ref(false)
-  async function patchDataflow() {
+  let pendingSave: Promise<unknown> | undefined
+  let lastPatch: LastPatch | undefined
+
+  function patchDataflow() {
+    return enqueueSave(async (save) => !!(await save()))
+  }
+
+  function enqueueSave<T>(
+    run: (
+      save: (beforeUuid?: string | null) => Promise<LastPatch | undefined>,
+      isLatest: () => boolean,
+    ) => Promise<T>,
+  ) {
+    const taskId = dataflow.id
+    const version = pageVersion.value
+    const isCurrent = () =>
+      dataflow.id === taskId && pageVersion.value === version
+    const save = () =>
+      run(
+        (beforeUuid) => saveDataflow(taskId, version, isCurrent, beforeUuid),
+        () => isCurrent() && pendingSave === request,
+      )
+
     taskSaving.value = true
+    const request: Promise<T> = (pendingSave ?? Promise.resolve()).then(
+      save,
+      save,
+    )
+    pendingSave = request
+    return request.finally(() => {
+      if (pendingSave === request) {
+        pendingSave = undefined
+        taskSaving.value = false
+      }
+    })
+  }
+
+  async function saveDataflow(
+    taskId: string,
+    version: string,
+    isCurrent: () => boolean,
+    beforeUuid = lastPatch?.transformUuid ?? dataflow.transformUuid,
+  ): Promise<LastPatch | undefined> {
+    if (!isCurrent()) return
+
     try {
+      const hasFileSource = dag.value.nodes?.some(
+        (node) =>
+          node.type === 'table' &&
+          !node.$inputs?.length &&
+          ['EXCEL', 'CSV', 'JSON', 'XML'].includes(node.databaseType),
+      )
       const data = await patchTask(
         {
-          id: dataflow.id,
+          id: taskId,
           editVersion: editVersion.value,
-          pageVersion: pageVersion.value,
+          pageVersion: version,
           dag: dag.value,
         },
         {
@@ -336,12 +391,19 @@ export const useDataflowStore = defineStore('dataflow', () => {
         },
       )
 
+      if (!isCurrent()) return
       editVersion.value = data?.editVersion || editVersion.value
+      const patch = {
+        editVersion: data?.editVersion,
+        transformUuid: data?.transformUuid ?? beforeUuid,
+        beforeUuid,
+      }
+      lastPatch = hasFileSource ? patch : undefined
+      return patch
     } catch (error) {
+      if (!isCurrent() || isCancel(error)) return
+
       console.error(error)
-
-      if (isCancel(error)) return
-
       if (error?.code === 'Task.OldVersion') {
         const confirmed = await Modal.confirm(
           t('packages_dag_task_old_version_confirm'),
@@ -349,17 +411,29 @@ export const useDataflowStore = defineStore('dataflow', () => {
             confirmButtonText: t('public_button_refresh'),
           },
         )
-        if (confirmed) {
+        if (confirmed && isCurrent()) {
           location.reload()
         }
       } else if (error?.message) {
         ElMessage.error(error.message)
       }
     }
-    taskSaving.value = false
   }
 
   const patchDataflowDebounce = debounce(patchDataflow, 100)
+
+  function saveFileModel(readTask: ReadTransform, isCurrent: () => boolean) {
+    if (!isCurrent()) return Promise.resolve('stale' as const)
+    patchDataflowDebounce.cancel()
+    return enqueueSave((save, isLatest) =>
+      saveAndWaitForTransform(
+        readTask,
+        save,
+        () => isLatest() && isCurrent(),
+        lastPatch?.editVersion === editVersion.value ? lastPatch : undefined,
+      ),
+    )
+  }
 
   function addProcessorNode(nodes) {
     processorNodeTypes.value.push(...nodes)
@@ -883,6 +957,9 @@ export const useDataflowStore = defineStore('dataflow', () => {
    * dataflow 的数据由 fetchDataflow / setDataflow 负责覆盖
    */
   function $reset() {
+    patchDataflowDebounce.cancel()
+    pendingSave = undefined
+    lastPatch = undefined
     resetDataflow()
     // UI / 交互状态归零
     selectedNode.value = null
@@ -928,6 +1005,7 @@ export const useDataflowStore = defineStore('dataflow', () => {
     fetchDataflow,
     patchDataflow,
     patchDataflowDebounce,
+    saveFileModel,
     processorNodeTypes,
     selectedNode,
     locatedNodeId,
