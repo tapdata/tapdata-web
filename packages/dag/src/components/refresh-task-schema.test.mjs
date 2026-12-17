@@ -12,7 +12,20 @@ const { outputText } = ts.transpileModule(source.toString(), {
 const api = {}
 new Function('exports', outputText)(api)
 
-test('saving, transforming or already refreshing prevents a second request', async () => {
+test('manual save or start, autosave and model generation each block refresh', () => {
+  const store = { taskSaving: false, transformLoading: false }
+  assert.equal(api.isTaskRefreshBlocked(undefined, store), false)
+  assert.equal(api.isTaskRefreshBlocked(true, store), true)
+  store.taskSaving = true
+  assert.equal(api.isTaskRefreshBlocked(false, store), true)
+  store.transformLoading = true
+  store.taskSaving = false
+  assert.equal(api.isTaskRefreshBlocked(false, store), true)
+  store.transformLoading = false
+  assert.equal(api.isTaskRefreshBlocked(false, store), false)
+})
+
+test('blocked or already refreshing prevents a second request', async () => {
   const changes = []
   const set = (value) => changes.push(value)
   const request = () => Promise.resolve()

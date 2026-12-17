@@ -1,3 +1,10 @@
+export function isTaskRefreshBlocked(
+  isSaving: boolean | undefined,
+  store: { taskSaving: boolean; transformLoading: boolean },
+) {
+  return Boolean(isSaving || store.taskSaving || store.transformLoading)
+}
+
 export async function refreshWholeTask(
   blocked: boolean,
   setRefreshing: (value: boolean) => void,
