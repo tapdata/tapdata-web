@@ -4,6 +4,7 @@ import i18n from '@tap/i18n'
 import { defineComponent, ref } from 'vue'
 import { useAfterTaskSaved } from '../../../hooks/useAfterTaskSaved'
 import { convertSchemaToTreeData } from '../field-rename/util'
+import { dateOptions } from './date-options.mjs'
 import '../field-rename/index.scss'
 // import de from 'element-ui/src/locale/lang/de'
 
@@ -58,10 +59,7 @@ export const FieldModType = observer(
             label: 'String',
             value: 'String',
           },
-          {
-            label: 'Date',
-            value: 'Date',
-          },
+          ...dateOptions((key) => i18n.t(key)),
           {
             label: 'Double',
             value: 'Double',
@@ -194,10 +192,13 @@ export const FieldModType = observer(
                     </span>
                     <span class="flex-1 inline-block">{data.type}</span>
                     <ElSelect
-                      v-model={data.data_type}
+                      modelValue={data.convertedDataType || ''}
+                      placeholder={
+                        data.previousDataType || data.data_type || ''
+                      }
                       class="flex-1 inline-block"
                       disabled={this.disabled}
-                      onChange={() => this.handleDataType(node, data)}
+                      onChange={(val) => this.handleDataType(node, data, val)}
                     >
                       {this.selectList.map((op) => (
                         <ElOption
@@ -254,27 +255,41 @@ export const FieldModType = observer(
         return field
       },
       checkOps(fields) {
-        if (this.operations?.length > 0 && fields?.length > 0) {
-          for (let i = 0; i < this.operations.length; i++) {
-            if (this.operations[i]?.op === 'CONVERT') {
-              const targetIndex = fields.findIndex(
-                (n) => n.field === this.operations[i].field,
-              )
-              if (targetIndex === -1) {
-                continue
-              }
-              fields[targetIndex].data_type = this.operations[i].operand
+        const convertOps = new Map()
+        for (const op of this.operations || []) {
+          if (op?.op === 'CONVERT' && !convertOps.has(op.field)) {
+            convertOps.set(op.field, op.operand)
+          }
+        }
+        const applyOps = (items) => {
+          for (const item of items || []) {
+            const operand =
+              convertOps.get(item.previousFieldName) ??
+              convertOps.get(item.field)
+            if (operand !== undefined) {
+              item.data_type = operand
+              item.convertedDataType = operand
+            } else {
+              item.convertedDataType = ''
+            }
+            if (item.children?.length) {
+              applyOps(item.children)
             }
           }
+        }
+        if (fields?.length > 0) {
+          applyOps(fields)
         }
         return fields
       },
       handleInput(val) {
         this.searchFiledName = val
       },
-      handleDataType(node, data) {
+      handleDataType(node, data, val) {
         console.log('fieldProcessor.handleDataType', node, data) //eslint-disable-line
-        const nativeData = this.getNativeData(data.id)
+        const targetType = val ?? data.data_type
+        data.data_type = targetType
+        data.convertedDataType = targetType
         const ops = this.operations.filter(
           (v) =>
             v.field ===
@@ -286,7 +301,7 @@ export const FieldModType = observer(
           op = Object.assign(JSON.parse(JSON.stringify(this.CONVERT_OPS_TPL)), {
             id: data.id,
             field: data.previousFieldName,
-            operand: data.data_type,
+            operand: targetType,
             originalDataType: data.previousDataType,
             table_name: data.table_name,
             type: data.type,
@@ -298,26 +313,31 @@ export const FieldModType = observer(
           this.operations.push(op)
         } else {
           op = ops[0]
-          op.data_type = data.data_type
-          op.operand = data.data_type
+          op.data_type = targetType
+          op.operand = targetType
           op.originalDataType = data.previousDataType
         }
       },
       handleReset(node, data) {
         console.log('fieldProcessor.handleReset', node, data) //eslint-disable-line
-        const self = this
-        const fn = function (node, data) {
-          const nativeData = self.getNativeData(data.id)
+        const fn = (node, data) => {
+          const nativeData = this.getNativeData(data.id)
           for (let i = 0; i < node.childNodes.length; i++) {
             const childNode = node.childNodes[i]
             fn(childNode, childNode.data)
           }
-          for (let i = 0; i < self.operations.length; i++) {
-            if (self.operations[i].field === data.field) {
-              const ops = self.operations[i]
+          for (let i = 0; i < this.operations.length; i++) {
+            if (
+              this.operations[i].field === data.previousFieldName ||
+              this.operations[i].field === data.field
+            ) {
+              const ops = this.operations[i]
               if (ops.op === 'CONVERT') {
-                if (nativeData) node.data.data_type = data.previousDataType
-                self.operations.splice(i, 1)
+                if (nativeData) {
+                  node.data.data_type = data.previousDataType
+                  node.data.convertedDataType = ''
+                }
+                this.operations.splice(i, 1)
                 i--
                 continue
               }
