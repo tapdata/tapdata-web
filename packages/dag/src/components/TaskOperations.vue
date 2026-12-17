@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { useDataflowStore } from '../stores/dataflow.store'
 import DataCaptureDebug from './DataCaptureDebug.vue'
 import DataValidationDialog from './DataValidationDialog.vue'
-import { refreshWholeTask } from './refresh-task-schema'
+import { isTaskRefreshBlocked, refreshWholeTask } from './refresh-task-schema'
 
 const emit = defineEmits<{
   showSettings: []
@@ -24,7 +24,7 @@ const isViewer = computed(() => route.name === 'DataflowView')
 const dataflow = inject<Ref<any>>('dataflow')!
 const buttonShowMap = inject('buttonShowMap')
 const stateIsReadonly = inject('stateIsReadonly')
-const isSaving = inject('isSaving')
+const isSaving = inject<Ref<boolean>>('isSaving')
 const dataflowStore = useDataflowStore()
 const openValidation = ref(false)
 const dataValidationDialog = ref()
@@ -55,8 +55,8 @@ const validateDataValidation = () => {
   return dataValidationDialog.value.validate()
 }
 
-const refreshBlocked = computed(
-  () => dataflowStore.taskSaving || dataflowStore.transformLoading,
+const refreshBlocked = computed(() =>
+  isTaskRefreshBlocked(isSaving?.value, dataflowStore),
 )
 
 const handleRefreshSchema = () =>
@@ -143,16 +143,21 @@ defineExpose({
             : $t('packages_dag_refresh_schema')
         "
       >
-        <el-button
-          text
-          :loading="dataflowStore.schemaRefreshing"
-          :disabled="refreshBlocked"
-          @click="handleRefreshSchema"
+        <span
+          class="inline-flex refresh-trigger"
+          :class="{ 'cursor-not-allowed': refreshBlocked }"
         >
-          <template #icon>
-            <VIcon>refresh</VIcon>
-          </template>
-        </el-button>
+          <el-button
+            text
+            :loading="dataflowStore.schemaRefreshing"
+            :disabled="refreshBlocked"
+            @click="handleRefreshSchema"
+          >
+            <template #icon>
+              <VIcon>refresh</VIcon>
+            </template>
+          </el-button>
+        </span>
       </el-tooltip>
       <el-tooltip
         :enterable="false"
@@ -311,6 +316,9 @@ defineExpose({
 <style scoped lang="scss">
 .choose-item:hover {
   background-color: var(--el-fill-color-light);
+}
+.refresh-trigger .el-button:disabled {
+  pointer-events: none;
 }
 .icon-btn-bar {
   :deep(.el-button.is-text) {
