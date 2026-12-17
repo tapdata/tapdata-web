@@ -994,6 +994,8 @@ export default {
     'Update condition field index to add unique identifier',
   packages_dag_uniqueIndexEnable_tip:
     'When on, creates unique index based on update conditions. When off, creates normal index. Note: Records with the same update fields may lose data during updates, and concurrent writes may cause duplicates.',
+  packages_dag_refresh_schema_wait:
+    'Wait for saving and model generation to finish before refreshing',
   packages_dag_refresh_schema: 'Refresh Schema',
   packages_dag_switch_to_table_view: 'Switch to Table View',
   packages_dag_switch_to_tree_view: 'Switch to Tree View',
