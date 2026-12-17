@@ -192,10 +192,13 @@ export const FieldModType = observer(
                     </span>
                     <span class="flex-1 inline-block">{data.type}</span>
                     <ElSelect
-                      v-model={data.data_type}
+                      modelValue={data.convertedDataType || ''}
+                      placeholder={
+                        data.previousDataType || data.data_type || ''
+                      }
                       class="flex-1 inline-block"
                       disabled={this.disabled}
-                      onChange={() => this.handleDataType(node, data)}
+                      onChange={(val) => this.handleDataType(node, data, val)}
                     >
                       {this.selectList.map((op) => (
                         <ElOption
@@ -252,27 +255,41 @@ export const FieldModType = observer(
         return field
       },
       checkOps(fields) {
-        if (this.operations?.length > 0 && fields?.length > 0) {
-          for (let i = 0; i < this.operations.length; i++) {
-            if (this.operations[i]?.op === 'CONVERT') {
-              const targetIndex = fields.findIndex(
-                (n) => n.field === this.operations[i].field,
-              )
-              if (targetIndex === -1) {
-                continue
-              }
-              fields[targetIndex].data_type = this.operations[i].operand
+        const convertOps = new Map()
+        for (const op of this.operations || []) {
+          if (op?.op === 'CONVERT' && !convertOps.has(op.field)) {
+            convertOps.set(op.field, op.operand)
+          }
+        }
+        const applyOps = (items) => {
+          for (const item of items || []) {
+            const operand =
+              convertOps.get(item.previousFieldName) ??
+              convertOps.get(item.field)
+            if (operand !== undefined) {
+              item.data_type = operand
+              item.convertedDataType = operand
+            } else {
+              item.convertedDataType = ''
+            }
+            if (item.children?.length) {
+              applyOps(item.children)
             }
           }
+        }
+        if (fields?.length > 0) {
+          applyOps(fields)
         }
         return fields
       },
       handleInput(val) {
         this.searchFiledName = val
       },
-      handleDataType(node, data) {
+      handleDataType(node, data, val) {
         console.log('fieldProcessor.handleDataType', node, data) //eslint-disable-line
-        const nativeData = this.getNativeData(data.id)
+        const targetType = val ?? data.data_type
+        data.data_type = targetType
+        data.convertedDataType = targetType
         const ops = this.operations.filter(
           (v) =>
             v.field ===
@@ -284,7 +301,7 @@ export const FieldModType = observer(
           op = Object.assign(JSON.parse(JSON.stringify(this.CONVERT_OPS_TPL)), {
             id: data.id,
             field: data.previousFieldName,
-            operand: data.data_type,
+            operand: targetType,
             originalDataType: data.previousDataType,
             table_name: data.table_name,
             type: data.type,
@@ -296,8 +313,8 @@ export const FieldModType = observer(
           this.operations.push(op)
         } else {
           op = ops[0]
-          op.data_type = data.data_type
-          op.operand = data.data_type
+          op.data_type = targetType
+          op.operand = targetType
           op.originalDataType = data.previousDataType
         }
       },
@@ -310,10 +327,16 @@ export const FieldModType = observer(
             fn(childNode, childNode.data)
           }
           for (let i = 0; i < this.operations.length; i++) {
-            if (this.operations[i].field === data.field) {
+            if (
+              this.operations[i].field === data.previousFieldName ||
+              this.operations[i].field === data.field
+            ) {
               const ops = this.operations[i]
               if (ops.op === 'CONVERT') {
-                if (nativeData) node.data.data_type = data.previousDataType
+                if (nativeData) {
+                  node.data.data_type = data.previousDataType
+                  node.data.convertedDataType = ''
+                }
                 this.operations.splice(i, 1)
                 i--
                 continue
