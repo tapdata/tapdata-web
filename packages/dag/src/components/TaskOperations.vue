@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import { useDataflowStore } from '../stores/dataflow.store'
 import DataCaptureDebug from './DataCaptureDebug.vue'
 import DataValidationDialog from './DataValidationDialog.vue'
+import { refreshWholeTask } from './refresh-task-schema'
 
 const emit = defineEmits<{
   showSettings: []
@@ -54,15 +55,18 @@ const validateDataValidation = () => {
   return dataValidationDialog.value.validate()
 }
 
-const handleRefreshSchema = () => {
-  if (dataflowStore.schemaRefreshing) return
+const refreshBlocked = computed(
+  () => dataflowStore.taskSaving || dataflowStore.transformLoading,
+)
 
-  dataflowStore.schemaRefreshing = true
-
-  refreshTaskSchema(dataflow.value.id).finally(() => {
-    dataflowStore.schemaRefreshing = false
-  })
-}
+const handleRefreshSchema = () =>
+  refreshWholeTask(
+    dataflowStore.schemaRefreshing || refreshBlocked.value,
+    (value) => {
+      dataflowStore.schemaRefreshing = value
+    },
+    () => refreshTaskSchema(dataflow.value.id),
+  )
 
 const handleOpenValidation = () => {
   openValidation.value = true
@@ -133,11 +137,16 @@ defineExpose({
         v-if="!dataflowStore.stateIsReadonly"
         :enterable="false"
         :hide-after="0"
-        :content="$t('packages_dag_refresh_schema')"
+        :content="
+          refreshBlocked
+            ? $t('packages_dag_refresh_schema_wait')
+            : $t('packages_dag_refresh_schema')
+        "
       >
         <el-button
           text
           :loading="dataflowStore.schemaRefreshing"
+          :disabled="refreshBlocked"
           @click="handleRefreshSchema"
         >
           <template #icon>

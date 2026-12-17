@@ -9,6 +9,7 @@ import { ElSelect as Select } from 'element-plus'
 import { mapGetters, mapMutations, mapState } from 'vuex'
 import DataCaptureDebug from './DataCaptureDebug.vue'
 import DataValidationDialog from './DataValidationDialog.vue'
+import { refreshWholeTask } from './refresh-task-schema'
 
 export default {
   name: 'TopHeader',
@@ -178,15 +179,14 @@ export default {
     },
 
     refreshSchema() {
-      if (this.refreshing) return
-
-      this.refreshing = true
-      this.setSchemaRefreshing(true)
-
-      refreshTaskSchema(this.dataflow.id).finally(() => {
-        this.refreshing = false
-        this.setSchemaRefreshing(false)
-      })
+      return refreshWholeTask(
+        this.refreshing || this.isSaving || this.transformLoading,
+        (value) => {
+          this.refreshing = value
+          this.setSchemaRefreshing(value)
+        },
+        () => refreshTaskSchema(this.dataflow.id),
+      )
     },
 
     validateDataValidation() {
@@ -359,11 +359,16 @@ export default {
       <!--信息输出-->
       <ElTooltip
         transition="tooltip-fade-in"
-        :content="$t('packages_dag_refresh_schema')"
+        :content="
+          isSaving || transformLoading
+            ? $t('packages_dag_refresh_schema_wait')
+            : $t('packages_dag_refresh_schema')
+        "
       >
         <IconButton
           class="icon-btn"
           :loading="refreshing"
+          :disabled="isSaving || transformLoading"
           sm
           @click="refreshSchema"
         >
