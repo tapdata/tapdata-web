@@ -316,7 +316,7 @@ onMounted(() => {
     <el-option v-if="showLoading" class="el-select-loading">
       <el-icon class="el-select-loading__icon"><ElIconLoading /></el-icon>
       <span class="el-select-loading__tips">{{
-        loadingText || '正在加载'
+        loadingText || $t('public_message_loading')
       }}</span>
     </el-option>
 
