@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { fetchClusterStates } from '@tap/api/src/core/cluster'
+import {
+  fetchClusterStates,
+  findAccessNodeInfo,
+} from '@tap/api/src/core/cluster'
+import { flattenAccessNodeOptions } from '@tap/business/src/shared/node-task-summary'
 import {
   cancelTaskRebalance,
   cancelTaskRebalanceJob,
@@ -35,7 +39,17 @@ const SYNC_TYPE_ROUTE_MAP: Record<string, string> = {
   connHeartbeat: 'HeartbeatMonitor',
 }
 
+function canOpenTaskMonitor(syncType?: string): boolean {
+  if (!syncType) return false
+  const requiredCode =
+    syncType === 'migrate'
+      ? 'v2_data_replication_monitor'
+      : 'v2_data_flow_monitor'
+  return Boolean($has(requiredCode))
+}
+
 function openTaskMonitor(taskId: string, syncType: string) {
+  if (!canOpenTaskMonitor(syncType)) return
   const name = SYNC_TYPE_ROUTE_MAP[syncType]
   if (!name) return
   const { href } = router.resolve({ name, params: { id: taskId } })
@@ -44,6 +58,9 @@ function openTaskMonitor(taskId: string, syncType: string) {
 
 const hasEditPermission = computed(() => {
   return $has('v2_task_rebalance_Edit')
+})
+const hasClusterReadPermission = computed(() => {
+  return $has('v2_cluster-management_menu') || $has('v2_dashboard')
 })
 
 type JobCategory = 'running' | 'pending' | 'failed' | 'skipped' | 'success'
@@ -70,7 +87,19 @@ function toPercent(val?: number | string | null): number {
 
 // 1. Node list — runs once on mount, no polling needed.
 const { data: clusterStates } = useRequest(
-  () => fetchClusterStates({ limit: 200 }),
+  async () => {
+    if (hasClusterReadPermission.value) {
+      return fetchClusterStates({ limit: 200 })
+    }
+    const nodes = await findAccessNodeInfo()
+    return {
+      items: flattenAccessNodeOptions(nodes).map((n) => ({
+        agentName: n.label,
+        status: n.status,
+        systemInfo: { process_id: n.value, hostname: n.label },
+      })),
+    }
+  },
   { initialData: null },
 )
 
@@ -87,6 +116,7 @@ const emptyMetricMap: MetricMap = {}
 
 const { data: workerMetrics, run: runWorkerMetrics } = usePollingRequest(
   async (): Promise<MetricMap> => {
+    if (!hasClusterReadPermission.value) return emptyMetricMap
     const ids = processIds.value
     if (!ids.length) return emptyMetricMap
     const res = await fetchWorkers({
@@ -654,7 +684,7 @@ onUnmounted(stopDetailPolling)
                   >
                     <template #default="{ row }">
                       <el-link
-                        v-if="row.syncType"
+                        v-if="canOpenTaskMonitor(row.syncType)"
                         class="task-name-link"
                         :underline="false"
                         type="primary"

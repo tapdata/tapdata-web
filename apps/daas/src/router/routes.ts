@@ -473,6 +473,7 @@ export const routes = [
     },
     meta: {
       title: 'page_title_task_rebalance',
+      code: 'v2_task_rebalance',
     },
     children: [
       {
@@ -482,6 +483,7 @@ export const routes = [
         meta: {
           hideTitle: true,
           title: 'page_title_task_rebalance',
+          code: 'v2_task_rebalance',
         },
       },
     ],
@@ -750,6 +752,7 @@ export const routes = [
         component: () => import('@/views/api-page/api-monitor/ApiDetail.vue'),
         meta: {
           title: 'page_title_api_monitor_detail',
+          code: 'v2_api_monitor',
         },
       },
       {
@@ -759,6 +762,7 @@ export const routes = [
           import('@/views/api-page/api-monitor/ServerDetail.vue'),
         meta: {
           title: 'page_title_api_monitor_server_detail',
+          code: 'v2_api_monitor',
         },
       },
     ],
@@ -778,6 +782,7 @@ export const routes = [
         component: () => import('@/views/dashboard/Dashboard.vue'),
         meta: {
           title: 'page_title_overview',
+          code: 'v2_dashboard',
         },
       },
 

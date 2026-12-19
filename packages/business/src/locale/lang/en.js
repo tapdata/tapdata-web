@@ -2149,4 +2149,6 @@ export default {
     'Progress is temporarily unavailable. The operation may still be running.',
   packages_business_connector_impact_changed:
     'Related tasks have changed. Review the update method again.',
+  packages_business_node_task_visibility_summary:
+    'The node has {total} tasks in total; you can view {visible} of them',
 }
