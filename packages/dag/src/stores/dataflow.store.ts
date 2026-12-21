@@ -106,7 +106,7 @@ export const useDataflowStore = defineStore('dataflow', () => {
   const pdkSchemaFreeMap = shallowRef({})
   const pdkDoubleActiveMap = shallowRef({})
   const pdkId2Hash = shallowRef({})
-  const editVersion = ref(null)
+  const editVersion = ref<string | null>(null)
   const pageVersion = ref(Date.now().toString())
   const selectedNode = ref(null)
   const selectedNodeId = ref(null)
@@ -253,6 +253,7 @@ export const useDataflowStore = defineStore('dataflow', () => {
   }
 
   function setDataflow(data: any, defaultAlarmOpen = false) {
+    editVersion.value = data.editVersion ?? null
     Object.assign(dataflow, {
       ...data,
       alarmSettings: normalizeAlarmSettings(
@@ -335,23 +336,34 @@ export const useDataflowStore = defineStore('dataflow', () => {
 
   const taskSaving = ref(false)
   let pendingSave: Promise<boolean> | undefined
+  let lastSaveSucceeded = true
 
-  function patchDataflow() {
+  function patchDataflow(canSave?: () => boolean) {
     const taskId = dataflow.id
     const version = pageVersion.value
     const isCurrent = () =>
       dataflow.id === taskId && pageVersion.value === version
-    const save = () => saveDataflow(taskId, version, isCurrent)
+    const save = () => {
+      if (canSave && !canSave()) return Promise.resolve(false)
+      return saveDataflow(taskId, version, isCurrent)
+    }
 
     taskSaving.value = true
+    lastSaveSucceeded = false
     const request = pendingSave ? pendingSave.then(save, save) : save()
-    pendingSave = request
-    return request.finally(() => {
-      if (pendingSave === request) {
-        pendingSave = undefined
-        taskSaving.value = false
-      }
-    })
+    const settled = request
+      .then((saved) => {
+        if (pendingSave === settled) lastSaveSucceeded = saved
+        return saved
+      })
+      .finally(() => {
+        if (pendingSave === settled) {
+          pendingSave = undefined
+          taskSaving.value = false
+        }
+      })
+    pendingSave = settled
+    return settled
   }
 
   async function saveDataflow(
@@ -375,7 +387,7 @@ export const useDataflowStore = defineStore('dataflow', () => {
       )
 
       if (!isCurrent()) return false
-      editVersion.value = data?.editVersion || editVersion.value
+      editVersion.value = data?.editVersion ?? null
       return true
     } catch (error) {
       if (!isCurrent() || isCancel(error)) return false
@@ -400,9 +412,25 @@ export const useDataflowStore = defineStore('dataflow', () => {
 
   const patchDataflowDebounce = debounce(patchDataflow, 100)
 
-  function saveDataflowNow() {
+  function saveDataflowNow(canSave?: () => boolean) {
     patchDataflowDebounce.cancel()
-    return patchDataflow()
+    return patchDataflow(canSave)
+  }
+
+  async function getSavedEditVersion(canSave: () => boolean) {
+    if (!canSave()) return
+    patchDataflowDebounce.flush()
+    if (!pendingSave && (!editVersion.value || !lastSaveSucceeded)) {
+      await saveDataflowNow(canSave)
+      if (!canSave()) return
+      patchDataflowDebounce.flush()
+    }
+    while (pendingSave && canSave()) {
+      await pendingSave
+      if (!canSave()) return
+      patchDataflowDebounce.flush()
+    }
+    if (canSave() && lastSaveSucceeded) return editVersion.value
   }
 
   function addProcessorNode(nodes) {
@@ -929,6 +957,7 @@ export const useDataflowStore = defineStore('dataflow', () => {
   function $reset() {
     patchDataflowDebounce.cancel()
     pendingSave = undefined
+    lastSaveSucceeded = true
     resetDataflow()
     // UI / 交互状态归零
     selectedNode.value = null
@@ -975,6 +1004,7 @@ export const useDataflowStore = defineStore('dataflow', () => {
     patchDataflow,
     patchDataflowDebounce,
     saveDataflowNow,
+    getSavedEditVersion,
     processorNodeTypes,
     selectedNode,
     locatedNodeId,

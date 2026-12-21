@@ -304,6 +304,9 @@ export default {
   packages_dag_src_editor_zengshanziduan: '增删字段',
   packages_dag_src_editor_ziduangaiming: '字段改名',
   packages_dag_src_editor_leixingxiugai: '类型修改',
+  packages_dag_field_mod_type_datetime: 'DateTime',
+  packages_dag_field_mod_type_date: 'Date',
+  packages_dag_field_mod_type_time: 'Time',
   packages_dag_src_editor_ziduanjisuan: '字段计算',
   packages_dag_src_editor_zhuconghebing: '主从合并',
   packages_dag_src_editor_juhe: '聚合',
@@ -705,6 +708,8 @@ export default {
     '开启自定义SQL/过滤设置后，不支持开启全量断点续传。',
   packages_dag_task_old_version_confirm:
     '检测到当前任务有更新，请刷新页面加载最新版本',
+  packages_dag_file_schema_refresh_superseded:
+    '本次文件模型刷新已被后续请求取代。',
   packages_dag_date_processor: '时间运算',
   packages_dag_date_processor_data_types: '请选择您要运算的时间类型',
   packages_dag_date_processor_method: '请选择运算方式',
@@ -854,6 +859,7 @@ export default {
   packages_dag_migration_uniqueIndexEnable: '更新条件字段索引增加唯一标识',
   packages_dag_uniqueIndexEnable_tip:
     '开启时，根据更新条件创建唯一索引。关闭时，创建普通索引。注意：更新条件字段相同的记录在更新时可能丢数，并发写入有几率出现重复数据',
+  packages_dag_refresh_schema_wait: '正在保存任务或生成模型，请稍后刷新',
   packages_dag_refresh_schema: '刷新模型',
   packages_dag_switch_to_table_view: '切换至表格视图',
   packages_dag_switch_to_tree_view: '切换至树形视图',
@@ -1192,6 +1198,17 @@ export default {
   packages_dag_field_processor_batch_restore: '恢复已选字段（{count} 个）',
   packages_dag_field_processor_batch_restore_warning:
     '恢复这 {count} 个字段将清除它们的自定义名称和屏蔽设置。',
+  packages_dag_field_processor_view_all: '全部 ({count})',
+  packages_dag_field_processor_view_visible: '未屏蔽 ({count})',
+  packages_dag_field_processor_view_masked: '已屏蔽 ({count})',
+  packages_dag_field_processor_checked_summary: '已勾选 {count} 项',
+  packages_dag_field_processor_checked_hidden_tip: '含 {count} 项筛选外',
+  packages_dag_field_processor_view_checked: '仅看已勾选',
+  packages_dag_field_processor_exit_checked: '退出仅看',
+  packages_dag_field_processor_empty_visible: '暂无未屏蔽字段',
+  packages_dag_field_processor_empty_masked: '暂无已屏蔽字段',
+  packages_dag_field_processor_empty_search: '无匹配字段',
+  packages_dag_field_processor_show_all_fields: '查看全部字段',
   packages_dag_js_new_field_order_title: '新增字段排列顺序',
   packages_dag_js_new_field_order_tooltip:
     '可选。仅对本节点新增且该表实际输出的字段生效，按以下顺序追加在表末尾；源表已有同名字段与未列入清单的新增字段保持原位。若目标节点已单独保存表列序，以目标节点设置为准。',

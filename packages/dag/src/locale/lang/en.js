@@ -349,6 +349,9 @@ export default {
   packages_dag_src_editor_zengshanziduan: 'Add and delete fields',
   packages_dag_src_editor_ziduangaiming: 'Field Rename',
   packages_dag_src_editor_leixingxiugai: 'Type Modification',
+  packages_dag_field_mod_type_datetime: 'DateTime',
+  packages_dag_field_mod_type_date: 'Date',
+  packages_dag_field_mod_type_time: 'Time',
   packages_dag_src_editor_ziduanjisuan: 'Field Calculation',
   packages_dag_src_editor_zhuconghebing: 'Master-slave merge',
   packages_dag_src_editor_juhe: 'Aggregate',
@@ -820,6 +823,8 @@ export default {
     'After enabling the custom SQL/filtering settings, it is not supported to enable full resuming of breakpoints.',
   packages_dag_task_old_version_confirm:
     'Detected an update to the current task, please refresh the page to load the latest version.',
+  packages_dag_file_schema_refresh_superseded:
+    'A newer refresh replaced this file model refresh.',
   packages_dag_date_processor: 'Time Calculation',
   packages_dag_date_processor_data_types:
     'Please select the type of time you want to calculate',
@@ -992,6 +997,8 @@ export default {
     'Update condition field index to add unique identifier',
   packages_dag_uniqueIndexEnable_tip:
     'When on, creates unique index based on update conditions. When off, creates normal index. Note: Records with the same update fields may lose data during updates, and concurrent writes may cause duplicates.',
+  packages_dag_refresh_schema_wait:
+    'Wait for saving and model generation to finish before refreshing',
   packages_dag_refresh_schema: 'Refresh Schema',
   packages_dag_switch_to_table_view: 'Switch to Table View',
   packages_dag_switch_to_tree_view: 'Switch to Tree View',
@@ -1352,6 +1359,17 @@ export default {
     'Restore selected fields ({count})',
   packages_dag_field_processor_batch_restore_warning:
     'Restoring these fields ({count}) will clear their custom names and visibility settings.',
+  packages_dag_field_processor_view_all: 'All ({count})',
+  packages_dag_field_processor_view_visible: 'Visible ({count})',
+  packages_dag_field_processor_view_masked: 'Masked ({count})',
+  packages_dag_field_processor_checked_summary: '{count} checked',
+  packages_dag_field_processor_checked_hidden_tip: '{count} outside filter',
+  packages_dag_field_processor_view_checked: 'Checked only',
+  packages_dag_field_processor_exit_checked: 'Exit filter',
+  packages_dag_field_processor_empty_visible: 'No visible fields',
+  packages_dag_field_processor_empty_masked: 'No masked fields',
+  packages_dag_field_processor_empty_search: 'No matching fields',
+  packages_dag_field_processor_show_all_fields: 'View all fields',
   packages_dag_js_new_field_order_title: 'New Field Order',
   packages_dag_js_new_field_order_tooltip:
     'Optional. Applies only to fields newly added by this JS node and present in each table output, appending them at the end in this order. Existing source fields and unlisted new fields keep their relative positions. Explicit target node column order takes precedence.',
