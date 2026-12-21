@@ -1,13 +1,48 @@
 export default {
+  packages_business_verification_cq_connection: '连接',
+  packages_business_verification_cq_helpMatch:
+    '筛选文档；下方筛选运算符需放在 $match 内。复制完整数组到查询编辑器中。',
+  packages_business_verification_cq_helpGroup:
+    '按 category 分组并对 amount 求和，请替换为集合中的字段名。',
+  packages_business_verification_cq_helpProject: '选择字段并排除 _id。',
+  packages_business_verification_cq_helpSort: '按 price 升序排列。',
+  packages_business_verification_cq_helpUnwind:
+    '将 items 数组的每个元素展开为独立文档。',
+  packages_business_verification_cq_helpCount: '统计所选集合的文档数。',
+  packages_business_verification_cq_samplesOmitted:
+    '部分一致样例因结果大小限制被省略。字段值未截断，全部查询结果仍参与校验。',
+  packages_business_verification_cq_samplesUnavailable:
+    '该历史校验未保存结果样例，重新执行校验后可查看。',
+  packages_business_verification_cq_samplesEmpty:
+    '本次校验没有可显示的一致样例。',
+  packages_business_verification_cq_exactMatch: '精确一致',
+  packages_business_verification_cq_withinTolerance: '容差内一致',
+  packages_business_verification_cq_sampleRow: '样例行',
+  packages_business_verification_cq_sampleCount:
+    '本次共有 {total} 行一致，以下展示其中 {shown} 行（上限为默认最大结果行数的 1%，向上取整），按结果键配对。',
+  packages_business_verification_cq_samples: '本次校验的结果样例',
+  packages_business_verification_cq_compareResult: '比较结论',
+  packages_business_verification_cq_mongoHelp:
+    '请输入只读 JSON 聚合管道数组，执行时使用上方选择的集合。不支持 db.collection.find(...) 等 shell 命令或 JavaScript 脚本。 帮助弹窗中的筛选条件需放入 $match 阶段，例如：{pipeline}。此示例不限制校验行数。',
   packages_business_verification_cq_collection: '集合',
-  packages_business_verification_cq_pipeline: '只读 Mongo Pipeline（JSON）',
+  packages_business_verification_cq_pipeline: 'MongoDB 查询（JSON 管道）',
   packages_business_verification_cq_sql: '只读 SQL',
   packages_business_verification_cq_timezone: '查询时区（留空使用连接配置）',
+  packages_business_verification_cq_connectionRequired:
+    '请先选择源端和目标端连接。',
+  packages_business_verification_cq_queryRequired: '请填写两侧查询。',
+  packages_business_verification_cq_collectionRequired: '请填写 MongoDB 集合。',
   packages_business_verification_cq_test: '测试查询',
+  packages_business_verification_cq_notTested: '尚未测试',
+  packages_business_verification_cq_sourceTestRequired: '请测试源端查询。',
+  packages_business_verification_cq_targetTestRequired: '请测试目标端查询。',
   packages_business_verification_cq_testRequired:
     '请测试查询；修改连接、查询、集合、时区或字段名大小写策略后须重新测试。未匹配列须补齐映射或手动选择忽略后才能保存。',
   packages_business_verification_cq_preview:
     '最多预览20行；预览不证明结果键唯一或结果完整。',
+  packages_business_verification_cq_mappings: '字段映射',
+  packages_business_verification_cq_pendingMappings:
+    '{count} 项待处理：补齐字段映射或选择“明确忽略”；缺少的字段可添加映射。',
   packages_business_verification_cq_rules:
     '无结果键时每侧最多一行；多行必须配置唯一结果键。全部输出列必须映射或明确忽略，至少一个比较字段。数值精确比较，NULL与空字符串不同。',
   packages_business_verification_cq_paimon:
@@ -37,7 +72,7 @@ export default {
   packages_business_verification_cq_matched: '一致行数',
   packages_business_verification_cq_sourceOnly: '源端独有',
   packages_business_verification_cq_targetOnly: '目标端独有',
-  packages_business_verification_cq_bothEmpty: '两端均无数据',
+  packages_business_verification_cq_bothEmpty: '两端查询均返回 0 行',
   packages_business_verification_cq_duration: '耗时（毫秒）',
   packages_business_verification_cq_rows: '返回行数',
   packages_business_verification_cq_status: '执行状态',
@@ -584,8 +619,6 @@ export default {
   packages_business_verification_custom_query: '自定义查询校验',
   packages_business_verification_custom_query_tip:
     '分别在源端和目标端执行只读 SQL，并比较查询结果。',
-  packages_business_verification_custom_query_required:
-    '请分别填写源端和目标端查询语句。',
   packages_business_verification_custom_query_source_sql: '源端 SQL',
   packages_business_verification_custom_query_target_sql: '目标端 SQL',
   packages_business_verification_custom_query_sort_fields: '排序字段',

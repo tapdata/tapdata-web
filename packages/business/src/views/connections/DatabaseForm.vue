@@ -20,6 +20,7 @@ import {
   getProxyId,
   subscribeProxy,
 } from '@tap/api/src/core/proxy'
+import { loadAgentProcessCommandList } from '@tap/api/src/core/agent-process-command'
 import resize from '@tap/component/src/directives/resize'
 import SchemaToForm from '@tap/form/src/SchemaToForm.vue'
 
@@ -101,6 +102,7 @@ export default {
       model: {
         config: null,
       },
+      isSavedSftpConnection: false,
       status: '',
       loadingFrom: true,
       dialogTestVisible: false,
@@ -301,7 +303,7 @@ export default {
     async startTest() {
       this.buried('connectionTest')
       this.checkAgent(() => {
-        this.schemaFormInstance.validate().then(
+        this.validateConnectionTest().then(
           () => {
             this.startTestPdk()
           },
@@ -315,8 +317,40 @@ export default {
         this.buried('connectionTestAgentFail')
       })
     },
+    shouldReuseSftpPassword({ protocol, sftpPassword }) {
+      return (
+        Boolean(this.$route.params.id) &&
+        this.pdkOptions.pdkId === 'excel' &&
+        this.isSavedSftpConnection &&
+        protocol === 'sftp' &&
+        (sftpPassword == null || sftpPassword === '')
+      )
+    },
+    async validateConnectionTest() {
+      const form = this.schemaFormInstance
+      try {
+        await form.validate()
+      } catch (error) {
+        if (
+          !this.shouldReuseSftpPassword(form.values) ||
+          !Array.isArray(error) ||
+          !error.some(({ path }) => path === 'sftpPassword')
+        ) {
+          throw error
+        }
+
+        // The server resolves the omitted password when testing the saved SFTP connection.
+        form.clearErrors('sftpPassword')
+        if (error.some(({ path }) => path !== 'sftpPassword')) {
+          throw error
+        }
+      }
+    },
     startTestPdk() {
       const formValues = this.$refs.schemaToForm?.getFormValues?.()
+      if (this.shouldReuseSftpPassword(formValues)) {
+        delete formValues.sftpPassword
+      }
       const { __TAPDATA } = formValues
       formValues.__connectionType = __TAPDATA.connection_type
       Object.assign(this.model, __TAPDATA)
@@ -403,8 +437,10 @@ export default {
       const pdkHash = this.$route.query?.pdkHash
       const id = this.id || this.$route.params.id
 
+      this.isSavedSftpConnection = false
       if (id) {
         await this.getPdkData(id)
+        this.isSavedSftpConnection = this.model.config?.protocol === 'sftp'
       }
 
       const data = await fetchDatabaseTypeByPdkHash(
@@ -1164,6 +1200,7 @@ export default {
           }
         },
         loadAccessNode: loadAccessNodeOptions,
+        loadAgentProcessCommandList,
         loadCommandList: async (filter, val) => {
           try {
             const { $values, command, where = {}, page, size } = filter

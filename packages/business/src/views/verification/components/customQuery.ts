@@ -156,3 +156,33 @@ export function isCustomQueryResult(
     )
   )
 }
+
+// Incomplete rows and uncovered output columns both require an explicit decision.
+export function pendingMappings(item: QueryItem): number {
+  const mappings = item.customQueryConfig?.mappings || []
+  const name = (s: string) =>
+    item.customQueryConfig?.ignoreCase ? s.toLowerCase() : s
+  let count = mappings.filter(
+    (m) => m.role !== 'ignore' && (!m.source || !m.target),
+  ).length
+  for (const side of ['source', 'target'] as const) {
+    const mapped = new Set(
+      mappings.flatMap((m) => (m[side] ? [name(m[side]!)] : [])),
+    )
+    count += (item[side].querySnapshot?.columns || []).filter(
+      (c) => !mapped.has(name(c.name)),
+    ).length
+  }
+  return count
+}
+
+export function querySetupError(item: QueryItem) {
+  for (const side of ['source', 'target'] as const) {
+    if (!item[side].connectionId) return 'connectionRequired'
+    if (!item[side].customQuery?.trim()) return 'queryRequired'
+    if (item[side].queryKind === 'mongoPipeline' && !item[side].table?.trim())
+      return 'collectionRequired'
+  }
+  if (!item.source.querySnapshot?.fingerprint) return 'sourceTestRequired'
+  if (!item.target.querySnapshot?.fingerprint) return 'targetTestRequired'
+}

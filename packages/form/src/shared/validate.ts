@@ -2,6 +2,8 @@ import { createForm } from '@formily/core'
 import { Schema } from '@formily/json-schema'
 import { isStr } from '@formily/shared'
 import cronParse from 'cron-parser'
+import cloneDeep from 'lodash/cloneDeep'
+import isEqual from 'lodash/isEqual'
 
 function recursiveField(form, schema, scope, basePath, name) {
   // 校验的特殊处理：1.x-reactions作为异步请求时；2.去掉默认值
@@ -172,23 +174,75 @@ export const validateBySchema = (schema, values, scope, basePath) => {
   })
 }
 
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.prototype.toString.call(value) === '[object Object]'
+  )
+}
+
+function mergeDefinedValues(base: any, override: any) {
+  if (!isPlainObject(base)) {
+    return override !== undefined ? override : base
+  }
+  const result: Record<string, any> = { ...base }
+  if (!isPlainObject(override)) {
+    return result
+  }
+  for (const [key, val] of Object.entries(override)) {
+    if (val === undefined) continue
+    if (isPlainObject(val) && isPlainObject(result[key])) {
+      result[key] = mergeDefinedValues(result[key], val)
+    } else {
+      result[key] = val
+    }
+  }
+  return result
+}
+
 /**
  * 获取schema默认值
  * @param schema
  * @param scope
  * @param path
+ * @param existingValues Values at path to use when evaluating defaults
  * @returns {any}
  */
-export const getInitialValuesInBySchema = (schema, scope, path) => {
-  const form = createForm()
+export const getInitialValuesInBySchema = (
+  schema,
+  scope,
+  path?: string,
+  existingValues?: Record<string, unknown>,
+) => {
+  const entries = Object.entries(existingValues ?? {}).filter(
+    ([, value]) => value !== undefined,
+  )
+  const values = entries.length
+    ? cloneDeep(Object.fromEntries(entries))
+    : undefined
+  const form = createForm(!path && values ? { values } : undefined)
+  if (path && values) {
+    form.setValuesIn(path, values)
+  }
   try {
     makeField(form, schema, scope)
   } catch (error) {
     console.log('error', error) // eslint-disable-line
   }
   const initialValue = form.getInitialValuesIn(path)
+  const currentValue = form.getValuesIn(path)
   form.onUnmount() // 触发卸载
-  return { ...initialValue }
+  const defaults = isPlainObject(initialValue) ? initialValue : {}
+  // A reaction can overwrite an existing value. Other computed values may
+  // depend on that overwrite, so fall back to static defaults in that case.
+  const hasConflictingReaction = entries.some(
+    ([key, value]) => !isEqual(currentValue?.[key], value),
+  )
+  return hasConflictingReaction
+    ? { ...defaults }
+    : mergeDefinedValues(defaults, currentValue)
 }
 
 export const validateCron = (value) => {

@@ -1,14 +1,54 @@
 export default {
+  packages_business_verification_cq_connection: 'Connection',
+  packages_business_verification_cq_helpMatch:
+    'Filter documents; the filter operators below belong inside $match. Copy the complete array into the query editor.',
+  packages_business_verification_cq_helpGroup:
+    'Group by category and sum amount. Replace field names with your collection fields.',
+  packages_business_verification_cq_helpProject:
+    'Select fields and exclude _id.',
+  packages_business_verification_cq_helpSort: 'Sort price in ascending order.',
+  packages_business_verification_cq_helpUnwind:
+    'Expand each items array element into a separate document.',
+  packages_business_verification_cq_helpCount:
+    'Count documents in the selected collection.',
+  packages_business_verification_cq_samplesOmitted:
+    'Some matched samples were omitted because of the result size limit. Field values are not truncated; all query results are still compared.',
+  packages_business_verification_cq_samplesUnavailable:
+    'This historical run has no saved result samples. Run the verification again to see samples.',
+  packages_business_verification_cq_samplesEmpty:
+    'There are no matched samples to display for this run.',
+  packages_business_verification_cq_exactMatch: 'Exact match',
+  packages_business_verification_cq_withinTolerance: 'Within tolerance',
+  packages_business_verification_cq_sampleRow: 'Sample row',
+  packages_business_verification_cq_sampleCount:
+    'This run matched {total} rows. Showing {shown} matched result rows (up to 1% of the default row limit, rounded up), paired by result key.',
+  packages_business_verification_cq_samples: 'Results from this comparison',
+  packages_business_verification_cq_compareResult: 'Comparison result',
+  packages_business_verification_cq_mongoHelp:
+    'Use a read-only JSON pipeline array. The collection selected above is used for execution. Shell commands such as db.collection.find(...) and JavaScript are not supported. Put filter conditions from the help dialog inside a $match stage, for example: {pipeline}. This example does not limit the number of rows compared.',
   packages_business_verification_cq_collection: 'Collection',
-  packages_business_verification_cq_pipeline: 'Read-only Mongo pipeline (JSON)',
+  packages_business_verification_cq_pipeline: 'MongoDB query (JSON pipeline)',
   packages_business_verification_cq_sql: 'Read-only SQL',
   packages_business_verification_cq_timezone:
     'Query timezone (blank uses connection settings)',
+  packages_business_verification_cq_connectionRequired:
+    'Select source and target connections.',
+  packages_business_verification_cq_queryRequired: 'Enter both queries.',
+  packages_business_verification_cq_collectionRequired:
+    'Enter the MongoDB collection.',
   packages_business_verification_cq_test: 'Test query',
+  packages_business_verification_cq_notTested: 'Not tested yet',
+  packages_business_verification_cq_sourceTestRequired:
+    'Test the source query.',
+  packages_business_verification_cq_targetTestRequired:
+    'Test the target query.',
   packages_business_verification_cq_testRequired:
     'Test both queries after changing the connection, query, collection, timezone or field-name case policy. Map unmatched columns or explicitly select Ignore before saving.',
   packages_business_verification_cq_preview:
     'Preview of up to 20 rows; this does not prove key uniqueness or result completeness.',
+  packages_business_verification_cq_mappings: 'Field mappings',
+  packages_business_verification_cq_pendingMappings:
+    'Pending mappings ({count}). Complete the mappings or explicitly ignore columns. Add mappings for any uncovered columns.',
   packages_business_verification_cq_rules:
     'Without a result key, each side may return at most one row. Multiple rows require unique keys. Map or explicitly ignore every output column and select at least one comparison field. Numbers compare exactly; NULL differs from an empty string.',
   packages_business_verification_cq_paimon:
@@ -38,7 +78,7 @@ export default {
   packages_business_verification_cq_matched: 'Matching rows',
   packages_business_verification_cq_sourceOnly: 'Source only',
   packages_business_verification_cq_targetOnly: 'Target only',
-  packages_business_verification_cq_bothEmpty: 'Both queries returned no data',
+  packages_business_verification_cq_bothEmpty: 'Both queries returned 0 rows',
   packages_business_verification_cq_duration: 'Duration (ms)',
   packages_business_verification_cq_rows: 'Returned rows',
   packages_business_verification_cq_status: 'Execution status',
@@ -630,8 +670,6 @@ export default {
   packages_business_verification_custom_query: 'Custom Query Validation',
   packages_business_verification_custom_query_tip:
     'Run separate read-only SQL queries on the source and target, then compare their results.',
-  packages_business_verification_custom_query_required:
-    'Enter a query for both the source and target.',
   packages_business_verification_custom_query_source_sql: 'Source SQL',
   packages_business_verification_custom_query_target_sql: 'Target SQL',
   packages_business_verification_custom_query_sort_fields: 'Sort fields',

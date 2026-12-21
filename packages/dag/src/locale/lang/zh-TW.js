@@ -304,6 +304,9 @@ export default {
   packages_dag_src_editor_zengshanziduan: '增刪字段',
   packages_dag_src_editor_ziduangaiming: '字段改名',
   packages_dag_src_editor_leixingxiugai: '類型修改',
+  packages_dag_field_mod_type_datetime: 'DateTime',
+  packages_dag_field_mod_type_date: 'Date',
+  packages_dag_field_mod_type_time: 'Time',
   packages_dag_src_editor_ziduanjisuan: '字段計算',
   packages_dag_src_editor_zhuconghebing: '主從合併',
   packages_dag_src_editor_juhe: '聚合',
@@ -678,6 +681,8 @@ export default {
     '開啟自定義SQL/過濾設置後，不支持開啟全量斷點續傳。 ',
   packages_dag_task_old_version_confirm:
     '檢測到當前任務有更新，請刷新頁面加載最新版本',
+  packages_dag_file_schema_refresh_superseded:
+    '本次檔案模型重新整理已被較新的請求取代。',
   packages_dag_date_processor: '時間運算',
   packages_dag_date_processor_data_types: '請選擇您要運算的時間類型',
   packages_dag_date_processor_method: '請選擇運算方式',
@@ -827,6 +832,7 @@ export default {
   packages_dag_migration_uniqueIndexEnable: '更新條件字段索引增加唯一標識',
   packages_dag_uniqueIndexEnable_tip:
     '開啓時，根據更新條件創建唯一索引。關閉時，創建普通索引。注意：更新條件字段相同的記錄在更新時可能丟數，併發寫入有幾率出現重複數據',
+  packages_dag_refresh_schema_wait: '正在儲存任務或產生模型，請稍後重新整理',
   packages_dag_refresh_schema: '刷新模型',
   packages_dag_switch_to_table_view: '切換至表格視圖',
   packages_dag_switch_to_tree_view: '切換至樹形視圖',
@@ -1158,6 +1164,17 @@ export default {
   packages_dag_field_processor_batch_restore: '恢復已選字段（{count} 個）',
   packages_dag_field_processor_batch_restore_warning:
     '恢復這 {count} 個字段將清除它們的自訂名稱和屏蔽設定。',
+  packages_dag_field_processor_view_all: '全部 ({count})',
+  packages_dag_field_processor_view_visible: '未屏蔽 ({count})',
+  packages_dag_field_processor_view_masked: '已屏蔽 ({count})',
+  packages_dag_field_processor_checked_summary: '已勾選 {count} 項',
+  packages_dag_field_processor_checked_hidden_tip: '含 {count} 項篩選外',
+  packages_dag_field_processor_view_checked: '僅看已勾選',
+  packages_dag_field_processor_exit_checked: '退出僅看',
+  packages_dag_field_processor_empty_visible: '暫無未屏蔽字段',
+  packages_dag_field_processor_empty_masked: '暫無已屏蔽字段',
+  packages_dag_field_processor_empty_search: '無符合字段',
+  packages_dag_field_processor_show_all_fields: '查看全部字段',
   packages_dag_task_throttle_estimated_data_rate: '估算同步資料速率 (MB/s)',
   packages_dag_task_throttle_estimated_data_rate_tip:
     '依統一 event-v1 口徑持續估算任務位元組速率（全量取同批首筆事件估算位元組乘批筆數；增量依表 × DML 類型樣本均值估算）。支援區分樣本積累中、缺測與歷史計量口徑。',

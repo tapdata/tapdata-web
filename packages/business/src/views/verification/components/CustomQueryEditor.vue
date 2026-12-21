@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { testInspectQuery } from '@tap/api/src/core/inspects'
 import { SqlEditor } from '@tap/form/src/components/sql-editor'
-import { onBeforeUnmount, reactive, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import CustomQueryHelp from './CustomQueryHelp.vue'
+import MqlHelpDialog from '../../../components/MqlHelpDialog.vue'
 import {
   autoMappings,
   defaultQueryConfig,
-  type QueryMapping,
+  pendingMappings,
   type QueryItem,
+  type QueryMapping,
 } from './customQuery'
 const props = defineProps<{ item: QueryItem }>()
+const helpVisible = ref(false)
 const sides = ['source', 'target'] as const
 const busy = reactive({ source: false, target: false })
 const errors = reactive({ source: '', target: '' })
@@ -21,6 +25,11 @@ onBeforeUnmount(() => {
   for (const side of sides) invalidate(side)
 })
 const item = props.item
+const pendingCount = computed(() =>
+  item.source.querySnapshot && item.target.querySnapshot
+    ? pendingMappings(item)
+    : 0,
+)
 const columnIdentity = (snapshot: QueryItem['source']['querySnapshot']) =>
   JSON.stringify(snapshot?.columns.map(({ name, type }) => [name, type]).sort())
 const testedColumns = {
@@ -66,6 +75,7 @@ watch(
     for (const side of sides) {
       invalidate(side)
       item[side].querySnapshot = null
+      errors[side] = ''
     }
   },
   { flush: 'sync' },
@@ -132,6 +142,7 @@ async function test(side: 'source' | 'target') {
 </script>
 
 <template>
+  <MqlHelpDialog v-model="helpVisible" pipeline />
   <div class="grid grid-cols-2 gap-4 mt-3">
     <div v-for="side in sides" :key="side" class="min-w-0">
       <el-form-item
@@ -140,15 +151,34 @@ async function test(side: 'source' | 'target') {
       >
         <el-input v-model="item[side].table" />
       </el-form-item>
-      <el-form-item
-        :label="
-          $t(
-            item[side].queryKind === 'mongoPipeline'
-              ? 'packages_business_verification_cq_pipeline'
-              : 'packages_business_verification_cq_sql',
-          )
-        "
-      >
+      <el-form-item>
+        <template #label>
+          {{
+            $t(
+              item[side].queryKind === 'mongoPipeline'
+                ? 'packages_business_verification_cq_pipeline'
+                : 'packages_business_verification_cq_sql',
+            )
+          }}
+          <CustomQueryHelp
+            v-if="item[side].queryKind === 'mongoPipeline'"
+            :text="
+              $t('packages_business_verification_cq_mongoHelp', {
+                pipeline: '[{ &quot;$match&quot;: { &quot;price&quot;: 10 } }]',
+              })
+            "
+          />
+          <el-button
+            v-if="item[side].queryKind === 'mongoPipeline'"
+            text
+            @click="helpVisible = true"
+            >{{ $t('public_button_help') }}</el-button
+          >
+          <CustomQueryHelp
+            v-if="/paimon/i.test(item[side].databaseType || '')"
+            :text="$t('packages_business_verification_cq_paimon')"
+          />
+        </template>
         <SqlEditor v-model:value="item[side].customQuery" />
       </el-form-item>
       <el-form-item :label="$t('packages_business_verification_cq_timezone')">
@@ -156,7 +186,12 @@ async function test(side: 'source' | 'target') {
       </el-form-item>
       <el-button
         :loading="busy[side]"
-        :disabled="!item[side].connectionId || !item[side].customQuery?.trim()"
+        :disabled="
+          !item[side].connectionId ||
+          !item[side].customQuery?.trim() ||
+          (item[side].queryKind === 'mongoPipeline' &&
+            !item[side].table?.trim())
+        "
         @click="test(side)"
         >{{ $t('packages_business_verification_cq_test') }}</el-button
       >
@@ -167,13 +202,16 @@ async function test(side: 'source' | 'target') {
         :title="errors[side]"
         :closable="false"
       />
-      <el-alert
+      <p
         v-if="!item[side].querySnapshot"
-        class="mt-2"
-        type="info"
-        :title="$t('packages_business_verification_cq_testRequired')"
-        :closable="false"
-      />
+        class="mt-2 text-secondary"
+        role="status"
+      >
+        {{ $t('packages_business_verification_cq_notTested') }}
+        <CustomQueryHelp
+          :text="$t('packages_business_verification_cq_testRequired')"
+        />
+      </p>
       <template v-else>
         <p class="my-2">
           {{ $t('packages_business_verification_cq_preview') }}
@@ -192,27 +230,19 @@ async function test(side: 'source' | 'target') {
           />
         </el-table>
       </template>
-      <el-alert
-        v-if="/paimon/i.test(item[side].databaseType || '')"
-        class="mt-2"
-        :title="$t('packages_business_verification_cq_paimon')"
-        type="warning"
-        :closable="false"
-      />
     </div>
   </div>
-  <el-alert
-    class="my-3"
-    type="info"
-    :closable="false"
-    :title="$t('packages_business_verification_cq_rules')"
-  />
-  <el-alert
-    class="my-3"
-    type="info"
-    :closable="false"
-    :title="$t('packages_business_verification_cq_toleranceHelp')"
-  />
+  <div class="my-3 flex align-center gap-2">
+    {{ $t('packages_business_verification_cq_mappings') }}
+    <CustomQueryHelp :text="$t('packages_business_verification_cq_rules')" />
+    <span v-if="pendingCount > 0" role="status">
+      {{
+        $t('packages_business_verification_cq_pendingMappings', {
+          count: pendingCount,
+        })
+      }}
+    </span>
+  </div>
   <el-table
     v-if="item.source.querySnapshot && item.target.querySnapshot"
     :data="item.customQueryConfig!.mappings"
@@ -260,6 +290,12 @@ async function test(side: 'source' | 'target') {
       :label="$t(`packages_business_verification_cq_${field}`)"
       width="160"
     >
+      <template #header>
+        {{ $t(`packages_business_verification_cq_${field}`) }}
+        <CustomQueryHelp
+          :text="$t('packages_business_verification_cq_toleranceHelp')"
+        />
+      </template>
       <template #default="{ row }">
         <el-input
           v-if="row.role === 'compare'"
