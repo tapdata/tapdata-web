@@ -43,6 +43,10 @@ import { useI18n } from '@tap/i18n'
 import { downloadJson } from '@tap/shared'
 import Cookie from '@tap/shared/src/cookie'
 import {
+  formatAgentMetricValues,
+  type RawWorkerMetricValues,
+} from '@/views/dashboard/dashboard-view'
+import {
   computed,
   nextTick,
   onMounted,
@@ -488,23 +492,18 @@ const refreshUsageRate = async () => {
 
   try {
     const workerResponse = await getUsageRate(processIds)
-    const metricValuesData: Record<
-      string,
-      { CpuUsage: string; HeapMemoryUsage: string }
-    > = {}
+    const rawMetricMap: Record<string, RawWorkerMetricValues> = {}
     for (const w of workerResponse?.items || []) {
       if (w.process_id && w.metricValues) {
-        metricValuesData[w.process_id] = {
-          CpuUsage: `${(Number(w.metricValues.CpuUsage) * 100).toFixed(2)}%`,
-          HeapMemoryUsage: `${(Number(w.metricValues.HeapMemoryUsage) * 100).toFixed(2)}%`,
-        }
+        rawMetricMap[w.process_id] = w.metricValues as RawWorkerMetricValues
       }
     }
     for (const item of data) {
       const pid = item.systemInfo?.process_id
-      if (item?.engine?.status === 'running' && pid && metricValuesData[pid]) {
-        item.metricValues = metricValuesData[pid]
-      }
+      item.metricValues = formatAgentMetricValues(
+        item,
+        pid ? rawMetricMap[pid] : undefined,
+      )
     }
     // Re-assign to trigger Vue reactivity on nested metricValues changes
     waterfallData.value = [...data] as never[]
@@ -551,19 +550,12 @@ const getDataApi = async (noFilter?: boolean) => {
 
   loading.value = false
 
-  const metricValuesData: Record<
-    string,
-    { CpuUsage: string; HeapMemoryUsage: string }
-  > = {}
+  const rawMetricMap: Record<string, RawWorkerMetricValues> = {}
   if (workerData?.length) {
     workerData.forEach((item) => {
-      if (item.metricValues) {
-        item.metricValues.CpuUsage = `${(item.metricValues.CpuUsage * 100).toFixed(2)}%`
-        item.metricValues.HeapMemoryUsage = `${(item.metricValues.HeapMemoryUsage * 100).toFixed(2)}%`
-      }
-      metricValuesData[item.process_id] = item.metricValues as {
-        CpuUsage: string
-        HeapMemoryUsage: string
+      if (item.process_id && item.metricValues) {
+        rawMetricMap[item.process_id] =
+          item.metricValues as RawWorkerMetricValues
       }
     })
   }
@@ -609,15 +601,11 @@ const getDataApi = async (noFilter?: boolean) => {
     }
 
     item.canUpdate = false
-    item.metricValues = metricValuesData[item.systemInfo?.process_id]
-      ? metricValuesData[item.systemInfo?.process_id]
-      : { CpuUsage: '-', HeapMemoryUsage: '-' }
-    if (item?.engine?.status !== 'running') {
-      item.metricValues = {
-        CpuUsage: '-',
-        HeapMemoryUsage: '-',
-      }
-    }
+    const pid = item.systemInfo?.process_id
+    item.metricValues = formatAgentMetricValues(
+      item,
+      pid ? rawMetricMap[pid] : undefined,
+    )
     if (item?.engine?.netStat) {
       item.engine.netStatTotals = item.engine.netStat.reduce((total, key) => {
         return total + (key?.numbers || 0)

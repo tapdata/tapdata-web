@@ -12,6 +12,7 @@ import {
 import i18n from '@/i18n'
 import { ensurePermissions, signOut } from '@/utils/util'
 import { resolveFirstAccessibleMenuName } from '@/views/dashboard/dashboard-view'
+import store from '@/vuex'
 import { MENU } from './menu'
 import { routes } from './routes'
 
@@ -67,10 +68,14 @@ router.beforeEach(async (to, from, next) => {
     // 绕开权限判断
     if (matched) {
       if (to.name === 'login' || to.name === 'guide') {
+        const isMenuEnabled = store.getters['feature/isMenuEnabled'] as
+          | ((name: string) => boolean)
+          | undefined
         const fallback = resolveFirstAccessibleMenuName(
           MENU,
           permissions,
           routeCodeByName,
+          { isMenuEnabled },
         )
         next(fallback ? { name: fallback } : '/')
       } else {
@@ -80,10 +85,14 @@ router.beforeEach(async (to, from, next) => {
       from.name === 'login' ||
       (!from.name && (to.name === 'dashboard' || to.path === '/'))
     ) {
+      const isMenuEnabled = store.getters['feature/isMenuEnabled'] as
+        | ((name: string) => boolean)
+        | undefined
       const fallback = resolveFirstAccessibleMenuName(
         MENU,
         permissions,
         routeCodeByName,
+        { isMenuEnabled },
       )
       if (fallback && fallback !== to.name) {
         next({ name: fallback, replace: true })

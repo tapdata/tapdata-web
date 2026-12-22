@@ -58,6 +58,29 @@ test('flattenAccessNodeOptions flattens plain and grouped nodes without duplicat
   ])
 })
 
+test('flattenAccessNodeOptions ignores empty engine groups instead of exposing group ids as physical nodes', () => {
+  const options = flattenAccessNodeOptions([
+    {
+      processId: 'demo-group',
+      agentName: 'Empty Group',
+      accessNodes: [],
+    },
+    {
+      processId: 'typed-empty-group',
+      agentName: 'Typed Empty Group',
+      accessNodeType: 'MANUALLY_SPECIFIED_BY_THE_USER_AGENT_GROUP',
+    },
+    {
+      processId: 'worker-1',
+      agentName: 'Node A',
+      status: 'running',
+    },
+  ])
+  assert.deepEqual(options, [
+    { label: 'Node A', value: 'worker-1', status: 'running' },
+  ])
+})
+
 test('node task visibility summary i18n key uses named interpolation in all locales', async () => {
   const [zhCN, zhTW, en] = await Promise.all(
     ['zh-CN', 'zh-TW', 'en'].map((l) => loadLocale(l)),

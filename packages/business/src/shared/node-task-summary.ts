@@ -8,6 +8,7 @@ export interface AccessNodeLike {
   agentName?: string
   hostName?: string
   status?: string
+  accessNodeType?: string
   accessNodes?: AccessNodeLike[]
 }
 
@@ -45,8 +46,11 @@ export function flattenAccessNodeOptions(
   const seen = new Set<string>()
   const pushNode = (node: AccessNodeLike | null | undefined) => {
     if (!node) return
-    if (Array.isArray(node.accessNodes) && node.accessNodes.length > 0) {
-      for (const child of node.accessNodes) {
+    if (
+      Array.isArray(node.accessNodes) ||
+      node.accessNodeType === 'MANUALLY_SPECIFIED_BY_THE_USER_AGENT_GROUP'
+    ) {
+      for (const child of node.accessNodes || []) {
         pushNode(child)
       }
       return

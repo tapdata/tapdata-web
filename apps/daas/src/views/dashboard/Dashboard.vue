@@ -26,9 +26,11 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { STATUS_MAP as DASHBOARD_STATUS_MAP } from './const'
 import {
+  formatAgentMetricValues,
   getAgentUsagePercent,
   getTopTaskRowKey,
   isRestrictedTopTask,
+  type RawWorkerMetricValues,
 } from './dashboard-view'
 
 const router = useRouter()
@@ -802,26 +804,22 @@ async function fetchClusterData() {
         getProcessInfo(processIds).catch(() => null),
       ])
 
-      const metricMap: Record<
-        string,
-        { CpuUsage: string; HeapMemoryUsage: string }
-      > = {}
+      const rawMetricMap: Record<string, RawWorkerMetricValues> = {}
       if (workerResponse?.items?.length) {
         for (const w of workerResponse.items) {
-          if (w.metricValues) {
-            metricMap[(w as any).process_id] = {
-              CpuUsage: `${(((w.metricValues as any).CpuUsage ?? 0) * 100).toFixed(2)}%`,
-              HeapMemoryUsage: `${(((w.metricValues as any).HeapMemoryUsage ?? 0) * 100).toFixed(2)}%`,
-            }
+          if (w.metricValues && (w as any).process_id) {
+            rawMetricMap[(w as any).process_id] =
+              w.metricValues as RawWorkerMetricValues
           }
         }
       }
 
       for (const node of items) {
         if (node.processId) {
-          if (metricMap[node.processId]) {
-            node.metricValues = metricMap[node.processId]
-          }
+          node.metricValues = formatAgentMetricValues(
+            node,
+            rawMetricMap[node.processId],
+          )
           if (processData && (processData as any)[node.processId]) {
             node.runningTaskNum = (processData as any)[
               node.processId

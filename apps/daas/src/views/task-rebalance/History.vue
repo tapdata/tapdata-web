@@ -25,32 +25,32 @@ import { Modal } from '@tap/component/src/modal'
 import { useI18n } from '@tap/i18n'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import {
+  canOpenTaskMonitorForSyncType,
+  TASK_MONITOR_ROUTE_MAP,
+} from '@/views/dashboard/dashboard-view'
 import TaskRebalanceDrawer from '../cluster/TaskRebalanceDrawer.vue'
 
 const { t } = useI18n()
 const $has = useHas()
 const router = useRouter()
 
-const SYNC_TYPE_ROUTE_MAP: Record<string, string> = {
-  sync: 'TaskMonitor',
-  migrate: 'MigrationMonitor',
-  logCollector: 'SharedMiningMonitor',
-  mem_cache: 'SharedCacheMonitor',
-  connHeartbeat: 'HeartbeatMonitor',
+const resolveMonitorRouteCode = (routeName: string): string | undefined => {
+  const resolved = router.resolve({ name: routeName, params: { id: '0' } })
+  return resolved?.meta?.code as string | undefined
 }
 
 function canOpenTaskMonitor(syncType?: string): boolean {
-  if (!syncType) return false
-  const requiredCode =
-    syncType === 'migrate'
-      ? 'v2_data_replication_monitor'
-      : 'v2_data_flow_monitor'
-  return Boolean($has(requiredCode))
+  return canOpenTaskMonitorForSyncType(
+    syncType,
+    (code) => Boolean($has(code)),
+    resolveMonitorRouteCode,
+  )
 }
 
 function openTaskMonitor(taskId: string, syncType: string) {
   if (!canOpenTaskMonitor(syncType)) return
-  const name = SYNC_TYPE_ROUTE_MAP[syncType]
+  const name = TASK_MONITOR_ROUTE_MAP[syncType]
   if (!name) return
   const { href } = router.resolve({ name, params: { id: taskId } })
   window.open(href, '_blank')
