@@ -80,10 +80,13 @@ export function addFieldName(list, rawName) {
   }
 }
 
-export function addFieldNames(list, rawInput) {
+export function appendFieldNames(list, names) {
   const current = normalizeFieldOrderList(list)
-  const parsed = parseFieldInput(rawInput)
-  if (parsed.length === 0) {
+  const candidates = (Array.isArray(names) ? names : [])
+    .map((name) => (typeof name === 'string' ? name.trim() : ''))
+    .filter(Boolean)
+
+  if (candidates.length === 0) {
     return {
       ok: false,
       reason: 'empty',
@@ -93,22 +96,13 @@ export function addFieldNames(list, rawInput) {
       list: current,
     }
   }
-  if (parsed.length === 1) {
-    const single = addFieldName(current, parsed[0])
-    return {
-      ...single,
-      added: single.ok ? [single.fieldName] : [],
-      skippedDuplicates:
-        single.reason === 'duplicate' ? [single.fieldName] : [],
-    }
-  }
 
   const seen = new Set(current.map((item) => item.trim()).filter(Boolean))
   const next = [...current]
   const added = []
   const skippedDuplicates = []
 
-  for (const name of parsed) {
+  for (const name of candidates) {
     if (seen.has(name)) {
       if (!skippedDuplicates.includes(name)) {
         skippedDuplicates.push(name)
@@ -124,7 +118,7 @@ export function addFieldNames(list, rawInput) {
     return {
       ok: false,
       reason: 'duplicate',
-      fieldName: skippedDuplicates[0] || parsed[0],
+      fieldName: skippedDuplicates[0] || candidates[0],
       added,
       skippedDuplicates,
       list: current,
@@ -139,6 +133,10 @@ export function addFieldNames(list, rawInput) {
     skippedDuplicates,
     list: next,
   }
+}
+
+export function addFieldNames(list, rawInput) {
+  return appendFieldNames(list, parseFieldInput(rawInput))
 }
 
 export function updateFieldName(list, index, rawName) {
@@ -351,6 +349,233 @@ function stripCommentsAndMaskStrings(code) {
   return { masked: out, strings }
 }
 
+function findMatchingOpenDelimiter(str, closeIdx, openChar, closeChar, minIdx) {
+  let depth = 0
+  for (let i = closeIdx; i >= minIdx; i--) {
+    if (str[i] === closeChar) depth++
+    else if (str[i] === openChar) {
+      depth--
+      if (depth === 0) return i
+    }
+  }
+  return -1
+}
+
+function findMainExecutionBody(masked) {
+  const fnMatch = /\bfunction\s+process\s*\(/.exec(masked)
+  if (!fnMatch) {
+    return { start: 0, end: masked.length }
+  }
+  const openParen = fnMatch.index + fnMatch[0].length - 1
+  const closeParen = findMatchingDelimiter(masked, openParen, '(', ')')
+  if (closeParen < 0) {
+    return null
+  }
+  let i = closeParen + 1
+  while (i < masked.length && /\s/.test(masked[i])) i++
+  if (masked[i] !== '{') {
+    return null
+  }
+  const closeBrace = findMatchingDelimiter(masked, i, '{', '}')
+  if (closeBrace < 0) {
+    return null
+  }
+  return { start: i + 1, end: closeBrace }
+}
+
+const CONTROL_PAREN_KEYWORDS = new Set(['if', 'for', 'while', 'with', 'catch'])
+const CONTINUATION_KEYWORDS = new Set([
+  'if',
+  'else',
+  'do',
+  'try',
+  'catch',
+  'finally',
+  'return',
+  'throw',
+  'case',
+  'default',
+  'yield',
+  'await',
+  'void',
+  'typeof',
+  'in',
+  'of',
+  'instanceof',
+  'new',
+])
+const CONTINUATION_PREV_CHARS = '?:&|,=([{+!~*/%^<>-'
+
+function isIdentChar(ch) {
+  return Boolean(ch) && /[\w$]/.test(ch)
+}
+
+function getPrecedingWord(str, endExclusive, minIdx) {
+  let end = endExclusive - 1
+  while (end >= minIdx && /\s/.test(str[end])) end--
+  if (end < minIdx || !isIdentChar(str[end])) return ''
+  let start = end
+  while (start > minIdx && isIdentChar(str[start - 1])) start--
+  return str.slice(start, end + 1)
+}
+
+function isUnconditionalDeleteStatement(masked, deleteIdx, body) {
+  if (!body || deleteIdx < body.start || deleteIdx >= body.end) {
+    return false
+  }
+
+  let brace = 0
+  let paren = 0
+  let bracket = 0
+  let hasEarlierReturn = false
+
+  let i = body.start
+  while (i < deleteIdx) {
+    const ch = masked[i]
+
+    // Skip nested function declaration/expression bodies so their inner return does not count as early return
+    if (
+      ch === 'f' &&
+      masked.startsWith('function', i) &&
+      !isIdentChar(masked[i - 1]) &&
+      !isIdentChar(masked[i + 8])
+    ) {
+      let j = i + 8
+      while (j < body.end && /[\sA-Za-z0-9_$*]/.test(masked[j])) j++
+      if (masked[j] === '(') {
+        const closeParen = findMatchingDelimiter(masked, j, '(', ')')
+        if (closeParen >= 0 && closeParen < body.end) {
+          let k = closeParen + 1
+          while (k < body.end && /\s/.test(masked[k])) k++
+          if (masked[k] === '{') {
+            const closeBrace = findMatchingDelimiter(masked, k, '{', '}')
+            if (closeBrace < 0) return false
+            if (deleteIdx > k && deleteIdx < closeBrace) return false
+            if (closeBrace < deleteIdx) {
+              i = closeBrace + 1
+              continue
+            }
+          }
+        }
+      }
+    }
+
+    // Skip arrow function block bodies: => { ... }
+    if (ch === '=' && masked[i + 1] === '>') {
+      let k = i + 2
+      while (k < body.end && /\s/.test(masked[k])) k++
+      if (masked[k] === '{') {
+        const closeBrace = findMatchingDelimiter(masked, k, '{', '}')
+        if (closeBrace < 0) return false
+        if (deleteIdx > k && deleteIdx < closeBrace) return false
+        if (closeBrace < deleteIdx) {
+          i = closeBrace + 1
+          continue
+        }
+      }
+    }
+
+    // Detect early return in main execution body (including inside if/for/try blocks)
+    if (
+      ch === 'r' &&
+      masked.startsWith('return', i) &&
+      !isIdentChar(masked[i - 1]) &&
+      !isIdentChar(masked[i + 6])
+    ) {
+      let prev = i - 1
+      while (prev >= body.start && /\s/.test(masked[prev])) prev--
+      if (prev < body.start || masked[prev] !== '.') {
+        hasEarlierReturn = true
+      }
+    }
+
+    if (ch === '{') brace++
+    else if (ch === '}') brace--
+    else if (ch === '(') paren++
+    else if (ch === ')') paren--
+    else if (ch === '[') bracket++
+    else if (ch === ']') bracket--
+
+    if (brace < 0 || paren < 0 || bracket < 0) {
+      return false
+    }
+    i++
+  }
+
+  if (brace !== 0 || paren !== 0 || bracket !== 0 || hasEarlierReturn) {
+    return false
+  }
+
+  let prevIdx = deleteIdx - 1
+  while (prevIdx >= body.start && /\s/.test(masked[prevIdx])) prevIdx--
+  if (prevIdx < body.start) {
+    return true
+  }
+
+  const between = masked.slice(prevIdx + 1, deleteIdx)
+  const hasNewline = /[\r\n]/.test(between)
+  const prevChar = masked[prevIdx]
+
+  if (prevChar === ';' || prevChar === '}') {
+    return true
+  }
+
+  if (prevChar === ')') {
+    const openParen = findMatchingOpenDelimiter(
+      masked,
+      prevIdx,
+      '(',
+      ')',
+      body.start,
+    )
+    if (openParen < 0) {
+      return false
+    }
+    const keyword = getPrecedingWord(masked, openParen, body.start)
+    if (CONTROL_PAREN_KEYWORDS.has(keyword)) {
+      return false
+    }
+    return hasNewline
+  }
+
+  if (!hasNewline) {
+    return false
+  }
+
+  if (CONTINUATION_PREV_CHARS.includes(prevChar)) {
+    return false
+  }
+
+  const prevWord = getPrecedingWord(masked, prevIdx + 1, body.start)
+  if (prevWord && CONTINUATION_KEYWORDS.has(prevWord)) {
+    return false
+  }
+
+  return true
+}
+
+function extractTableFieldSet(table) {
+  const rawFields = Array.isArray(table)
+    ? table
+    : Array.isArray(table?.fields)
+      ? table.fields
+      : null
+  if (!rawFields) {
+    return null
+  }
+  const fieldSet = new Set()
+  for (const field of rawFields) {
+    if (typeof field === 'string') {
+      const trimmed = field.trim()
+      if (trimmed) fieldSet.add(trimmed)
+    } else if (field && typeof field === 'object' && !field.is_deleted) {
+      const name = (field.field_name || field.fieldName || '').trim()
+      if (name) fieldSet.add(name)
+    }
+  }
+  return fieldSet
+}
+
 function findMatchingDelimiter(str, openIdx, openChar, closeChar) {
   let depth = 0
   for (let i = openIdx; i < str.length; i++) {
@@ -551,12 +776,16 @@ export function extractFieldNamesFromScript(script, declareScript = '') {
       }
     }
 
-    // 6. Track delete record.field / delete record['field']
+    // 6. Track unconditional delete record.field / delete record['field']
+    const mainBody = findMainExecutionBody(masked)
     const deleteRe = new RegExp(
       `\\bdelete\\s+(?:${varPattern})\\s*(?:\\.\\s*([A-Za-z_$][\\w$]*)|\\[\\s*__STR_(\\d+)__\\s*\\])`,
       'g',
     )
     while ((m = deleteRe.exec(masked)) !== null) {
+      if (!isUnconditionalDeleteStatement(masked, m.index, mainBody)) {
+        continue
+      }
       const name = (
         m[1] ||
         (m[2] !== undefined ? strings[Number(m[2])] : '') ||
@@ -610,41 +839,135 @@ export function computeCommonInputFieldNames(tables) {
     return []
   }
 
-  const tableFieldSets = []
+  let common = null
   for (const table of tables) {
-    const rawFields = Array.isArray(table)
-      ? table
-      : Array.isArray(table?.fields)
-        ? table.fields
-        : []
-    const fieldSet = new Set()
-    for (const field of rawFields) {
-      if (typeof field === 'string') {
-        const trimmed = field.trim()
-        if (trimmed) fieldSet.add(trimmed)
-      } else if (field && typeof field === 'object' && !field.is_deleted) {
-        const name = (field.field_name || field.fieldName || '').trim()
-        if (name) fieldSet.add(name)
+    const fieldSet = extractTableFieldSet(table)
+    if (!fieldSet || fieldSet.size === 0) {
+      return []
+    }
+    if (common === null) {
+      common = Array.from(fieldSet)
+    } else {
+      common = common.filter((name) => fieldSet.has(name))
+      if (common.length === 0) {
+        return []
       }
     }
-    if (fieldSet.size > 0) {
-      tableFieldSets.push(fieldSet)
-    }
   }
+  return common || []
+}
 
-  if (tableFieldSets.length === 0) {
+export async function loadCommonUpstreamFieldNames({
+  inputNodeIds,
+  isMigrate,
+  fetchSchemaPage,
+  fetchSchema,
+  pageSize = 100,
+  maxPages = 100,
+}) {
+  const validIds = Array.isArray(inputNodeIds)
+    ? inputNodeIds.filter((id) => typeof id === 'string' && Boolean(id))
+    : []
+  if (validIds.length === 0) {
     return []
   }
 
-  let common = Array.from(tableFieldSets[0])
-  for (let i = 1; i < tableFieldSets.length; i++) {
-    const nextSet = tableFieldSets[i]
-    common = common.filter((name) => nextSet.has(name))
-    if (common.length === 0) {
-      break
+  let common = null
+  let seenAnyTable = false
+
+  const intersectTable = (table) => {
+    const fieldSet = extractTableFieldSet(table)
+    if (!fieldSet || fieldSet.size === 0) {
+      common = []
+      return false
     }
+    seenAnyTable = true
+    if (common === null) {
+      common = Array.from(fieldSet)
+    } else {
+      common = common.filter((name) => fieldSet.has(name))
+      if (common.length === 0) {
+        return false
+      }
+    }
+    return true
   }
-  return common
+
+  try {
+    for (const inputNodeId of validIds) {
+      if (isMigrate) {
+        if (typeof fetchSchemaPage !== 'function') {
+          return []
+        }
+        let page = 1
+        let fetched = 0
+        let expectedTotal = null
+
+        while (true) {
+          const result = await fetchSchemaPage({
+            nodeId: inputNodeId,
+            fields: ['fields'],
+            page,
+            pageSize,
+          })
+          if (!result || !Array.isArray(result.items)) {
+            return []
+          }
+          if (
+            typeof result.total === 'number' &&
+            Number.isFinite(result.total) &&
+            result.total >= 0
+          ) {
+            expectedTotal = result.total
+            if (expectedTotal === 0) {
+              return []
+            }
+          }
+
+          for (const table of result.items) {
+            if (!intersectTable(table)) {
+              return []
+            }
+          }
+
+          fetched += result.items.length
+
+          if (expectedTotal !== null) {
+            if (fetched >= expectedTotal) {
+              break
+            }
+            if (result.items.length === 0) {
+              return []
+            }
+          } else if (result.items.length < pageSize) {
+            break
+          }
+
+          if (page >= maxPages) {
+            return []
+          }
+          page++
+        }
+      } else {
+        if (typeof fetchSchema !== 'function') {
+          return []
+        }
+        const data = await fetchSchema(inputNodeId, ['fields'])
+        if (!Array.isArray(data) || data.length === 0) {
+          return []
+        }
+        for (const table of data) {
+          if (!intersectTable(table)) {
+            return []
+          }
+        }
+      }
+    }
+
+    return seenAnyTable && common ? common : []
+  } catch {
+    return []
+  }
 }
 
 export function filterExtractedNewFields(extractedFields, existingFieldNames) {

@@ -16,10 +16,11 @@ import { useI18n } from '@tap/i18n'
 import { computed, defineComponent, ref, watch } from 'vue'
 import {
   addFieldNames,
-  computeCommonInputFieldNames,
+  appendFieldNames,
   extractFieldNamesFromScript,
   filterExtractedNewFields,
   hasRecordPrefix,
+  loadCommonUpstreamFieldNames,
   moveField,
   normalizeFieldOrderList,
   removeFieldAt,
@@ -100,42 +101,15 @@ export const JsNewFieldOrder = defineComponent({
 
     const loadUpstreamExistingFieldNames = async (): Promise<string[]> => {
       const values = formRef?.value?.values
-      const inputs: string[] = Array.isArray(values?.$inputs)
-        ? values.$inputs.filter(
-            (id: unknown): id is string =>
-              typeof id === 'string' && Boolean(id),
-          )
-        : []
-      if (inputs.length === 0) {
-        return []
-      }
       const isMigrate =
         typeof values?.type === 'string' && values.type.includes('migrate')
 
-      try {
-        const tables: unknown[] = []
-        for (const inputNodeId of inputs) {
-          if (isMigrate) {
-            const result = await getNodeSchemaPage({
-              nodeId: inputNodeId,
-              fields: ['fields'],
-              page: 1,
-              pageSize: 100,
-            })
-            if (Array.isArray(result?.items)) {
-              tables.push(...result.items)
-            }
-          } else {
-            const data = await getNodeSchema(inputNodeId, ['fields'])
-            if (Array.isArray(data)) {
-              tables.push(...data)
-            }
-          }
-        }
-        return computeCommonInputFieldNames(tables)
-      } catch {
-        return []
-      }
+      return loadCommonUpstreamFieldNames({
+        inputNodeIds: values?.$inputs,
+        isMigrate,
+        fetchSchemaPage: (params) => getNodeSchemaPage(params),
+        fetchSchema: (nodeId, fields) => getNodeSchema(nodeId, fields),
+      })
     }
 
     const handleAdd = () => {
@@ -191,7 +165,7 @@ export const JsNewFieldOrder = defineComponent({
           return
         }
 
-        const res = addFieldNames(items.value, newFields.join('\n'))
+        const res = appendFieldNames(items.value, newFields)
         if (!res.ok || res.added.length === 0) {
           extractInfo.value =
             excludedExisting.length > 0

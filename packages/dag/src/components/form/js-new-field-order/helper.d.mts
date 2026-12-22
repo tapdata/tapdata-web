@@ -21,6 +21,23 @@ export interface FilterExtractedNewFieldsResult {
   excludedExisting: string[]
 }
 
+export interface LoadCommonUpstreamFieldNamesOptions {
+  inputNodeIds: unknown
+  isMigrate: boolean
+  fetchSchemaPage?: (params: {
+    nodeId: string
+    fields: string[]
+    page: number
+    pageSize: number
+  }) => Promise<{ items?: unknown[]; total?: number } | null | undefined>
+  fetchSchema?: (
+    nodeId: string,
+    fields: string[],
+  ) => Promise<unknown[] | null | undefined>
+  pageSize?: number
+  maxPages?: number
+}
+
 export function normalizeFieldOrderList(value: unknown): string[]
 export function validateNewFieldOrderList(
   value: unknown,
@@ -30,6 +47,10 @@ export function addFieldName(
   list: unknown,
   rawName: unknown,
 ): AddFieldNameResult
+export function appendFieldNames(
+  list: unknown,
+  names: unknown,
+): AddFieldNamesResult
 export function addFieldNames(
   list: unknown,
   rawInput: unknown,
@@ -56,6 +77,9 @@ export function extractFieldNamesFromScript(
   declareScript?: unknown,
 ): string[]
 export function computeCommonInputFieldNames(tables: unknown): string[]
+export function loadCommonUpstreamFieldNames(
+  options: LoadCommonUpstreamFieldNamesOptions,
+): Promise<string[]>
 export function filterExtractedNewFields(
   extractedFields: unknown,
   existingFieldNames: unknown,

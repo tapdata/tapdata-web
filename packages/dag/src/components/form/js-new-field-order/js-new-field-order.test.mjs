@@ -6,11 +6,13 @@ import { fileURLToPath } from 'node:url'
 import {
   addFieldName,
   addFieldNames,
+  appendFieldNames,
   computeCommonInputFieldNames,
   extractFieldNamesFromDeclareScript,
   extractFieldNamesFromScript,
   filterExtractedNewFields,
   hasRecordPrefix,
+  loadCommonUpstreamFieldNames,
   moveField,
   normalizeFieldOrderList,
   parseFieldInput,
@@ -220,10 +222,219 @@ test('computeCommonInputFieldNames and filterExtractedNewFields exclude existing
 
   // Empty upstream tables -> no exclusions
   assert.deepEqual(computeCommonInputFieldNames([]), [])
+  assert.deepEqual(
+    computeCommonInputFieldNames([
+      { fields: [{ field_name: 'id' }, { field_name: 'flag' }] },
+      { fields: [] },
+    ]),
+    [],
+  )
   assert.deepEqual(filterExtractedNewFields(['cf39', 'amount'], []), {
     newFields: ['cf39', 'amount'],
     excludedExisting: [],
   })
+})
+
+test('loadCommonUpstreamFieldNames paginates across 101+ tables and falls back conservatively on incomplete data', async () => {
+  const tables101 = Array.from({ length: 101 }, (_, idx) => ({
+    fields:
+      idx < 100
+        ? [{ field_name: 'id' }, { field_name: 'flag' }]
+        : [{ field_name: 'id' }],
+  }))
+  const requestedPages = []
+  const common101 = await loadCommonUpstreamFieldNames({
+    inputNodeIds: ['src_node'],
+    isMigrate: true,
+    pageSize: 100,
+    fetchSchemaPage: async ({ page, pageSize }) => {
+      requestedPages.push(page)
+      const start = (page - 1) * pageSize
+      return {
+        items: tables101.slice(start, start + pageSize),
+        total: tables101.length,
+      }
+    },
+  })
+  assert.deepEqual(requestedPages, [1, 2])
+  assert.deepEqual(common101, ['id'])
+  assert.deepEqual(filterExtractedNewFields(['id', 'flag'], common101), {
+    newFields: ['flag'],
+    excludedExisting: ['id'],
+  })
+
+  // Early exit once intersection becomes empty on page 1
+  const earlyPages = []
+  const commonEarly = await loadCommonUpstreamFieldNames({
+    inputNodeIds: ['src_node'],
+    isMigrate: true,
+    pageSize: 2,
+    fetchSchemaPage: async ({ page }) => {
+      earlyPages.push(page)
+      return {
+        items: [
+          { fields: [{ field_name: 'a' }] },
+          { fields: [{ field_name: 'b' }] },
+        ],
+        total: 10,
+      }
+    },
+  })
+  assert.deepEqual(earlyPages, [1])
+  assert.deepEqual(commonEarly, [])
+
+  // Falls back to empty exclusion when a subsequent page errors
+  const commonOnError = await loadCommonUpstreamFieldNames({
+    inputNodeIds: ['src_node'],
+    isMigrate: true,
+    pageSize: 100,
+    fetchSchemaPage: async ({ page }) => {
+      if (page === 1) {
+        return {
+          items: tables101.slice(0, 100),
+          total: 101,
+        }
+      }
+      throw new Error('network error')
+    },
+  })
+  assert.deepEqual(commonOnError, [])
+
+  // Falls back to empty exclusion when maxPages is exceeded before checking all tables
+  const commonOnCap = await loadCommonUpstreamFieldNames({
+    inputNodeIds: ['src_node'],
+    isMigrate: true,
+    pageSize: 1,
+    maxPages: 2,
+    fetchSchemaPage: async () => ({
+      items: [{ fields: [{ field_name: 'flag' }] }],
+      total: 5,
+    }),
+  })
+  assert.deepEqual(commonOnCap, [])
+
+  // Falls back to empty exclusion when server returns empty page before reaching total
+  const commonOnShortPage = await loadCommonUpstreamFieldNames({
+    inputNodeIds: ['src_node'],
+    isMigrate: true,
+    pageSize: 100,
+    fetchSchemaPage: async ({ page }) =>
+      page === 1
+        ? { items: tables101.slice(0, 100), total: 101 }
+        : { items: [], total: 101 },
+  })
+  assert.deepEqual(commonOnShortPage, [])
+})
+
+test('appendFieldNames preserves exact field names containing commas or semicolons while keeping manual batch split separate', () => {
+  const script = `function process(record){
+    record['last, first'] = 1;
+    record['rank; band'] = 2;
+    record['a，b'] = 3;
+    return record;
+  }`
+  const extracted = extractFieldNamesFromScript(script)
+  assert.deepEqual(extracted, ['last, first', 'rank; band', 'a，b'])
+
+  const merged = appendFieldNames(['last, first'], extracted)
+  assert.equal(merged.ok, true)
+  assert.deepEqual(merged.added, ['rank; band', 'a，b'])
+  assert.deepEqual(merged.skippedDuplicates, ['last, first'])
+  assert.deepEqual(merged.list, ['last, first', 'rank; band', 'a，b'])
+
+  const validation = validateNewFieldOrderList(merged.list)
+  assert.deepEqual(validation, { valid: true, duplicates: [], hasEmpty: false })
+
+  // Manual batch input path continues splitting by commas/semicolons/newlines
+  const manualBatch = addFieldNames([], 'last, first; rank')
+  assert.deepEqual(manualBatch.list, ['last', 'first', 'rank'])
+
+  // Ensure index.tsx uses appendFieldNames directly instead of joining extracted names for splitting
+  const indexContent = fs.readFileSync(
+    path.join(__dirname, 'index.tsx'),
+    'utf8',
+  )
+  assert.match(indexContent, /appendFieldNames\(items\.value,\s*newFields\)/)
+  assert.doesNotMatch(
+    indexContent,
+    /addFieldNames\(items\.value,\s*newFields\.join/,
+  )
+})
+
+test('extractFieldNamesFromScript conservatively keeps fields on conditional delete and supports re-assignment', () => {
+  // Single-line if without braces
+  assert.deepEqual(
+    extractFieldNamesFromScript(`function process(record){
+      record.score = 1;
+      if (record.flag) delete record.score;
+      return record;
+    }`),
+    ['score'],
+  )
+
+  // Multi-line if without braces
+  assert.deepEqual(
+    extractFieldNamesFromScript(`function process(record){
+      record.score = 1
+      if (record.flag)
+        delete record.score
+      return record
+    }`),
+    ['score'],
+  )
+
+  // Block if / else / short-circuit / ternary conditional deletes
+  assert.deepEqual(
+    extractFieldNamesFromScript(`function process(record){
+      record.a = 1;
+      record.b = 1;
+      record.c = 1;
+      record.d = 1;
+      record.e = 1;
+      if (record.flag) {
+        delete record.a;
+      } else delete record.b;
+      record.flag && delete record.c;
+      record.flag ? delete record.d : null;
+      !record.flag ? null : delete record.e;
+      return record;
+    }`),
+    ['a', 'b', 'c', 'd', 'e'],
+  )
+
+  // Top-level delete after an earlier conditional return is not guaranteed to run
+  assert.deepEqual(
+    extractFieldNamesFromScript(`function process(record){
+      record.score = 1;
+      if (record.flag) return record;
+      delete record.score;
+      return record;
+    }`),
+    ['score'],
+  )
+
+  // Unconditional delete followed by re-assignment keeps the field
+  assert.deepEqual(
+    extractFieldNamesFromScript(`function process(record){
+      record.score = 1;
+      delete record.score;
+      if (record.flag) record.score = 2;
+      return record;
+    }`),
+    ['score'],
+  )
+
+  // Unconditional top-level delete (even with helper function return & ASI newlines) still excludes field
+  assert.deepEqual(
+    extractFieldNamesFromScript(`function process(record){
+      const helper = () => { return 1; };
+      record.tmp_removed = helper()
+      record.kept_col = 2
+      delete record.tmp_removed
+      return record
+    }`),
+    ['kept_col'],
+  )
 })
 
 test('record prefix detection and stripping cleans accidental record.xxx entries', () => {
