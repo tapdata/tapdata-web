@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import test from 'node:test'
 import { extractTaskThrottleConflict } from '../../../packages/api/src/core/task-throttle-conflict.ts'
 import {
@@ -11,12 +12,16 @@ import {
   getApplicableThrottlePhases,
   hasEnabledApplicablePhase,
   isDraftEqual,
+  isThrottleMonitorPolicyStale,
   mbPerSecToBytesPerSec,
   normalizeThrottleTaskKind,
   policyViewToDraft,
+  resolveEffectiveThrottleLiveStatus,
   resolveThrottleBadgeState,
   resolveThrottleMonitorSizeSeries,
   resolveThrottleWaitScopeKeys,
+  shouldAcceptPolledThrottlePolicy,
+  THROTTLE_MONITOR_FRESHNESS_MS,
   validateCdcSampleInterval,
   validateThrottleDraft,
 } from '../src/components/task-throttle/utils.ts'
@@ -694,4 +699,281 @@ test('resolveThrottleWaitScopeKeys maps FULL/CDC and INPUT/OUTPUT to localized i
     phaseKey: '',
     directionKey: '',
   })
+})
+
+test('shouldAcceptPolledThrottlePolicy rejects stale epoch, desiredVersion, and appliedVersion responses', () => {
+  assert.equal(shouldAcceptPolledThrottlePolicy(null, null), false)
+  assert.equal(
+    shouldAcceptPolledThrottlePolicy(null, {
+      currentRunEpoch: 1,
+      desiredVersion: 1,
+      appliedVersion: 0,
+    }),
+    true,
+  )
+  // Stale desiredVersion within same epoch (GET v1 arriving after PUT v2)
+  assert.equal(
+    shouldAcceptPolledThrottlePolicy(
+      { currentRunEpoch: 3, desiredVersion: 2, appliedVersion: 1 },
+      { currentRunEpoch: 3, desiredVersion: 1, appliedVersion: 1 },
+    ),
+    false,
+  )
+  // Stale runEpoch
+  assert.equal(
+    shouldAcceptPolledThrottlePolicy(
+      { currentRunEpoch: 4, desiredVersion: 1, appliedVersion: 1 },
+      { currentRunEpoch: 3, desiredVersion: 9, appliedVersion: 9 },
+    ),
+    false,
+  )
+  // Same epoch & desiredVersion, stale appliedVersion
+  assert.equal(
+    shouldAcceptPolledThrottlePolicy(
+      { currentRunEpoch: 3, desiredVersion: 2, appliedVersion: 2 },
+      { currentRunEpoch: 3, desiredVersion: 2, appliedVersion: 1 },
+    ),
+    false,
+  )
+  // Receipt confirmation advancing appliedVersion on same version is accepted
+  assert.equal(
+    shouldAcceptPolledThrottlePolicy(
+      { currentRunEpoch: 3, desiredVersion: 2, appliedVersion: 1 },
+      { currentRunEpoch: 3, desiredVersion: 2, appliedVersion: 2 },
+    ),
+    true,
+  )
+  // Newer runEpoch resets version comparison
+  assert.equal(
+    shouldAcceptPolledThrottlePolicy(
+      { currentRunEpoch: 3, desiredVersion: 9, appliedVersion: 9 },
+      { currentRunEpoch: 4, desiredVersion: 1, appliedVersion: 0 },
+    ),
+    true,
+  )
+})
+
+test('pending poll GET v1 sent before PUT v2 cannot roll back saved v2 or stop pending poll', async () => {
+  const panelSrc = fs.readFileSync(
+    new URL(
+      '../src/components/task-throttle/TaskThrottlePanel.vue',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  // Verify production component locks form while saving, bumps activeLoadSeq before PUT,
+  // guards stale poll results with shouldAcceptPolledThrottlePolicy, and preserves post-submit edits.
+  assert.match(panelSrc, /:disabled="!props\.canEdit \|\| saving"/)
+  assert.match(panelSrc, /const seqAtStart = \+\+activeLoadSeq/)
+  assert.match(
+    panelSrc,
+    /shouldAcceptPolledThrottlePolicy\(policyView\.value,\s*fresh\)/,
+  )
+  assert.match(panelSrc, /const draftUnchangedDuringSave = isDraftEqual\(/)
+
+  let resolveOldGet!: (v: any) => void
+  const oldGetPromise = new Promise<any>((r) => {
+    resolveOldGet = r
+  })
+  const v1Policy = {
+    taskId: 't1',
+    currentRunEpoch: 1,
+    desiredVersion: 1,
+    appliedVersion: 1,
+    applyStatus: 'APPLIED',
+    desiredPhases: { CDC: { enabled: true, eventsPerSec: 100 } },
+  }
+  const v2Policy = {
+    taskId: 't1',
+    currentRunEpoch: 1,
+    desiredVersion: 2,
+    appliedVersion: 1,
+    applyStatus: 'PENDING',
+    desiredPhases: { CDC: { enabled: true, eventsPerSec: 200 } },
+  }
+
+  let activeLoadSeq = 1
+  let saving = false
+  let policyView: any = v1Policy
+  let draftBaseVersion = 1
+  let savedDraft = policyViewToDraft(v1Policy)
+  let draft = policyViewToDraft(v1Policy)
+  const phases = ['FULL', 'CDC'] as const
+
+  const poll = (async () => {
+    const seqSnapshot = activeLoadSeq
+    const fresh = await oldGetPromise
+    if (
+      seqSnapshot !== activeLoadSeq ||
+      saving ||
+      !shouldAcceptPolledThrottlePolicy(policyView, fresh)
+    ) {
+      return
+    }
+    const wasDirty = !isDraftEqual(draft, savedDraft, [...phases])
+    policyView = fresh
+    if (!wasDirty) {
+      draftBaseVersion = fresh.desiredVersion
+      savedDraft = policyViewToDraft(fresh)
+      draft = policyViewToDraft(fresh)
+    }
+  })()
+
+  // PUT v2 starts and finishes before the in-flight GET v1 resolves
+  const seqAtStart = ++activeLoadSeq
+  saving = true
+  draft.CDC.eventsPerSecInput = '200'
+  const submittedSnapshot = { FULL: { ...draft.FULL }, CDC: { ...draft.CDC } }
+  assert.equal(seqAtStart, 2)
+  policyView = v2Policy
+  draftBaseVersion = v2Policy.desiredVersion
+  savedDraft = policyViewToDraft(v2Policy)
+  if (isDraftEqual(draft, submittedSnapshot, [...phases])) {
+    draft = policyViewToDraft(v2Policy)
+  }
+  saving = false
+
+  resolveOldGet(v1Policy)
+  await poll
+
+  assert.equal(policyView.desiredVersion, 2)
+  assert.equal(policyView.applyStatus, 'PENDING')
+  assert.equal(draftBaseVersion, 2)
+  assert.equal(draft.CDC.eventsPerSecInput, '200')
+})
+
+test('slow PUT finishing after draft mutation updates baseline without swallowing newer input', async () => {
+  let resolvePut!: (v: any) => void
+  const putPromise = new Promise<any>((r) => {
+    resolvePut = r
+  })
+  const v2Policy = {
+    taskId: 't1',
+    currentRunEpoch: 1,
+    desiredVersion: 2,
+    appliedVersion: 1,
+    applyStatus: 'PENDING',
+    desiredPhases: { CDC: { enabled: true, eventsPerSec: 200 } },
+  }
+  const phases = ['FULL', 'CDC'] as const
+  let draft = policyViewToDraft(v2Policy)
+  let savedDraft = createDefaultThrottleDraft()
+  let draftBaseVersion = 1
+
+  const submittedSnapshot = { FULL: { ...draft.FULL }, CDC: { ...draft.CDC } }
+  const saveTask = (async () => {
+    const updated = await putPromise
+    const unchanged = isDraftEqual(draft, submittedSnapshot, [...phases])
+    draftBaseVersion = updated.desiredVersion
+    savedDraft = policyViewToDraft(updated)
+    if (unchanged) {
+      draft = policyViewToDraft(updated)
+    }
+  })()
+
+  // Simulate an external mutation occurring while PUT is still in flight
+  draft.CDC.eventsPerSecInput = '300'
+  resolvePut(v2Policy)
+  await saveTask
+
+  assert.equal(draftBaseVersion, 2)
+  assert.equal(savedDraft.CDC.eventsPerSecInput, '200')
+  assert.equal(draft.CDC.eventsPerSecInput, '300')
+  assert.equal(isDraftEqual(draft, savedDraft, [...phases]), false)
+})
+
+test('monitor policy staleness and single-flight merge handle slow >5s responses and error recovery', async () => {
+  const siderSrc = fs.readFileSync(
+    new URL(
+      '../../../packages/dag/src/components/monitor/LeftSider.vue',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  assert.match(siderSrc, /if \(inFlightThrottleRequest\?\.key === requestKey\)/)
+  assert.match(siderSrc, /:live-status="effectiveThrottleLiveStatus"/)
+
+  const activePolicy: any = {
+    taskId: 't1',
+    currentRunEpoch: 2,
+    desiredVersion: 1,
+    appliedVersion: 1,
+    applyStatus: 'APPLIED',
+    appliedPhases: { CDC: { enabled: true, eventsPerSec: 50 } },
+    liveStatus: {
+      taskId: 't1',
+      throttlingActive: true,
+      statusUnknown: false,
+      policyConfigured: true,
+      configuredPhases: ['CDC'],
+      runEpoch: 2,
+      lastReportedAtUtc: 1_000,
+      activeWaits: [
+        {
+          phase: 'CDC',
+          direction: 'OUTPUT',
+          waitReason: 'RATE_WAIT',
+          waitingDimensions: ['QPS'],
+        },
+      ],
+      activeDimensionsByPhase: { CDC: ['QPS'] },
+    },
+  }
+
+  // Fresh success stays active; failure or >15s silence transitions to statusUnknown without stale waits
+  assert.equal(isThrottleMonitorPolicyStale(1_000, 10_000, false), false)
+  assert.equal(
+    resolveEffectiveThrottleLiveStatus(activePolicy, false, true)
+      ?.throttlingActive,
+    true,
+  )
+  assert.equal(
+    isThrottleMonitorPolicyStale(
+      1_000,
+      1_000 + THROTTLE_MONITOR_FRESHNESS_MS + 1,
+      false,
+    ),
+    true,
+  )
+  assert.equal(isThrottleMonitorPolicyStale(1_000, 2_000, true), true)
+
+  const staleLive = resolveEffectiveThrottleLiveStatus(activePolicy, true, true)
+  assert.equal(staleLive?.statusUnknown, true)
+  assert.equal(staleLive?.throttlingActive, false)
+  assert.deepEqual(staleLive?.activeWaits, [])
+
+  // Stopped task is not overridden as unknown
+  assert.equal(
+    resolveEffectiveThrottleLiveStatus(activePolicy, true, false)
+      ?.throttlingActive,
+    true,
+  )
+
+  // Single-flight merge: overlapping 5s tick during a 7s response reuses the in-flight request and accepts v2
+  let calls = 0
+  let resolveSlow!: (v: any) => void
+  let inFlight: Promise<any> | null = null
+  let appliedPolicy: any = activePolicy
+  const fetchOnce = () => {
+    if (inFlight) return inFlight
+    calls++
+    inFlight = new Promise((r) => {
+      resolveSlow = r
+    })
+      .then((res) => {
+        appliedPolicy = res
+      })
+      .finally(() => {
+        inFlight = null
+      })
+    return inFlight
+  }
+
+  const tick1 = fetchOnce()
+  const tick2 = fetchOnce()
+  assert.equal(tick1, tick2)
+  assert.equal(calls, 1)
+  resolveSlow({ ...activePolicy, desiredVersion: 2, appliedVersion: 2 })
+  await tick1
+  assert.equal(appliedPolicy.appliedVersion, 2)
 })

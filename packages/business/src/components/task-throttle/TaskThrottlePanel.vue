@@ -23,6 +23,7 @@ import {
   isDraftEqual,
   normalizeThrottleTaskKind,
   policyViewToDraft,
+  shouldAcceptPolledThrottlePolicy,
   validateThrottleDraft,
   type ThrottlePolicyDraft,
   type ThrottleValidationError,
@@ -235,7 +236,7 @@ function ensurePendingPoll() {
 async function pollPolicyStatusOnly() {
   const targetTaskId = resolvedTaskId.value
   const targetKind = normalizedKind.value
-  if (!targetTaskId || !targetKind) return
+  if (!targetTaskId || !targetKind || saving.value) return
   const seqSnapshot = activeLoadSeq
   try {
     const fresh = await getTaskThrottlePolicy(targetKind, targetTaskId, {
@@ -244,8 +245,10 @@ async function pollPolicyStatusOnly() {
     })
     if (
       seqSnapshot !== activeLoadSeq ||
+      saving.value ||
       resolvedTaskId.value !== targetTaskId ||
-      normalizedKind.value !== targetKind
+      normalizedKind.value !== targetKind ||
+      !shouldAcceptPolledThrottlePolicy(policyView.value, fresh)
     ) {
       return
     }
@@ -261,6 +264,15 @@ async function pollPolicyStatusOnly() {
     ensurePendingPoll()
   } catch {
     // Keep silent on background poll
+  }
+}
+
+function cloneThrottleDraftSnapshot(
+  source: ThrottlePolicyDraft,
+): ThrottlePolicyDraft {
+  return {
+    FULL: { ...source.FULL },
+    CDC: { ...source.CDC },
   }
 }
 
@@ -440,13 +452,21 @@ async function saveCapturedSnapshot(
   ) {
     return false
   }
-  const staleCheck = () =>
-    Boolean(isStale?.()) ||
-    snapshot.loadSeq !== activeLoadSeq ||
-    (resolvedTaskId.value || '').trim() !== snapshot.taskId
-  if (staleCheck()) {
+  if (saving.value) {
     return false
   }
+  const origLoadSeq = snapshot.loadSeq
+  const isExternalOrSwitched = () =>
+    Boolean(isStale?.()) ||
+    (resolvedTaskId.value || '').trim() !== snapshot.taskId
+  if (isExternalOrSwitched() || origLoadSeq !== activeLoadSeq) {
+    return false
+  }
+  stopPendingPoll()
+  const seqAtStart = ++activeLoadSeq
+  const submittedDraftSnapshot = cloneThrottleDraftSnapshot(draft.value)
+  const staleCheck = () =>
+    isExternalOrSwitched() || seqAtStart !== activeLoadSeq
   saving.value = true
   conflictBanner.value = ''
   saveErrorMessage.value = ''
@@ -459,12 +479,19 @@ async function saveCapturedSnapshot(
     if (staleCheck()) {
       return false
     }
+    const draftUnchangedDuringSave = isDraftEqual(
+      draft.value,
+      submittedDraftSnapshot,
+      applicablePhases.value,
+    )
     policyView.value = updated
     draftBaseVersion.value = updated?.desiredVersion ?? 0
     policyLoaded.value = true
     policyLoadError.value = false
     savedDraftSnapshot.value = policyViewToDraft(updated)
-    draft.value = policyViewToDraft(updated)
+    if (draftUnchangedDuringSave) {
+      draft.value = policyViewToDraft(updated)
+    }
     saveFailed.value = false
     ensurePendingPoll()
     emit('saved', updated)
@@ -521,9 +548,14 @@ async function savePolicy(
     return false
   }
 
-  const seqAtStart = activeLoadSeq
+  if (saving.value) {
+    return false
+  }
+  stopPendingPoll()
+  const seqAtStart = ++activeLoadSeq
   const taskIdAtStart = taskId
   const expectedVersion = draftBaseVersion.value
+  const submittedDraftSnapshot = cloneThrottleDraftSnapshot(draft.value)
   const payload = draftToUpdateRequest(
     draft.value,
     applicablePhases.value,
@@ -541,12 +573,19 @@ async function savePolicy(
     ) {
       return false
     }
+    const draftUnchangedDuringSave = isDraftEqual(
+      draft.value,
+      submittedDraftSnapshot,
+      applicablePhases.value,
+    )
     policyView.value = updated
     draftBaseVersion.value = updated?.desiredVersion ?? 0
     policyLoaded.value = true
     policyLoadError.value = false
     savedDraftSnapshot.value = policyViewToDraft(updated)
-    draft.value = policyViewToDraft(updated)
+    if (draftUnchangedDuringSave) {
+      draft.value = policyViewToDraft(updated)
+    }
     saveFailed.value = false
     ensurePendingPoll()
     emit('saved', updated)
@@ -834,7 +873,7 @@ defineExpose({
 
 <template>
   <div v-if="normalizedKind" v-loading="loading" class="task-throttle-panel">
-    <el-form :disabled="!props.canEdit" @submit.prevent>
+    <el-form :disabled="!props.canEdit || saving" @submit.prevent>
       <div class="flex flex-column gap-3">
         <!-- 顶部规则说明 + 生效状态胶囊 -->
         <div class="throttle-top-bar">

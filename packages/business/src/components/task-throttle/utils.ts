@@ -723,3 +723,86 @@ export function resolveThrottleWaitScopeKeys(
           : '',
   }
 }
+
+export const THROTTLE_MONITOR_FRESHNESS_MS = 15_000
+
+export function shouldAcceptPolledThrottlePolicy(
+  current?: Pick<
+    TaskThrottlePolicyView,
+    'currentRunEpoch' | 'desiredVersion' | 'appliedVersion'
+  > | null,
+  incoming?: Pick<
+    TaskThrottlePolicyView,
+    'currentRunEpoch' | 'desiredVersion' | 'appliedVersion'
+  > | null,
+): boolean {
+  if (!incoming) {
+    return false
+  }
+  if (!current) {
+    return true
+  }
+  const curEpoch = Number(current.currentRunEpoch ?? 0)
+  const incEpoch = Number(incoming.currentRunEpoch ?? 0)
+  if (incEpoch < curEpoch) {
+    return false
+  }
+  if (incEpoch === curEpoch) {
+    const curVer = Number(current.desiredVersion ?? 0)
+    const incVer = Number(incoming.desiredVersion ?? 0)
+    if (incVer < curVer) {
+      return false
+    }
+    if (incVer === curVer) {
+      const curApplied = Number(current.appliedVersion ?? 0)
+      const incApplied = Number(incoming.appliedVersion ?? 0)
+      if (incApplied < curApplied) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+export function isThrottleMonitorPolicyStale(
+  lastSuccessAtMs: number,
+  nowMs: number,
+  lastFetchFailed: boolean,
+  freshnessMs: number = THROTTLE_MONITOR_FRESHNESS_MS,
+): boolean {
+  if (lastFetchFailed) {
+    return true
+  }
+  if (lastSuccessAtMs <= 0) {
+    return false
+  }
+  return nowMs - lastSuccessAtMs > freshnessMs
+}
+
+export function resolveEffectiveThrottleLiveStatus(
+  policy: TaskThrottlePolicyView | null | undefined,
+  isStale: boolean,
+  isRunning: boolean,
+): TaskThrottleLiveStatusView | null {
+  const raw = policy?.liveStatus ?? null
+  if (!isRunning || !isStale) {
+    return raw
+  }
+  return {
+    taskId: raw?.taskId || policy?.taskId || '',
+    throttlingActive: false,
+    statusUnknown: true,
+    policyConfigured: Boolean(
+      raw?.policyConfigured ||
+        policy?.desiredPhases?.FULL?.enabled ||
+        policy?.desiredPhases?.CDC?.enabled ||
+        policy?.appliedPhases?.FULL?.enabled ||
+        policy?.appliedPhases?.CDC?.enabled,
+    ),
+    configuredPhases: raw?.configuredPhases || [],
+    runEpoch: raw?.runEpoch ?? policy?.currentRunEpoch ?? 0,
+    lastReportedAtUtc: raw?.lastReportedAtUtc ?? null,
+    activeWaits: [],
+    activeDimensionsByPhase: {},
+  }
+}

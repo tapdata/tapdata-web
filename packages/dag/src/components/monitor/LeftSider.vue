@@ -20,7 +20,9 @@ import TaskThrottleMetricsDialog from '@tap/business/src/components/task-throttl
 import {
   buildThrottleLimitSeries,
   formatMbPerSec,
+  isThrottleMonitorPolicyStale,
   normalizeThrottleTaskKind,
+  resolveEffectiveThrottleLiveStatus,
   resolveThrottleMonitorSizeSeries,
   resolveThrottleWaitScopeKeys,
   THROTTLE_METER_VERSION,
@@ -94,9 +96,15 @@ const isUpdatingTimeSelect = ref(false)
 const throttlePolicy = ref<TaskThrottlePolicyView | null>(null)
 const throttleChanges = ref<TaskThrottleChangeLogEntry[]>([])
 const logCollectorOverview = ref<LogCollectorThrottleOverviewView | null>(null)
+const throttleLastSuccessAt = ref(0)
+const throttleFetchFailed = ref(false)
+const throttleClockNow = ref(Date.now())
 let lastThrottleFetchAt = 0
+let lastThrottleTaskKey = ''
 let throttlePollTimer: ReturnType<typeof setInterval> | null = null
-let throttleFetchSeq = 0
+let throttleTaskSwitchSeq = 0
+let inFlightThrottleRequest: { key: string; promise: Promise<void> } | null =
+  null
 
 const THROTTLE_TERMINAL_STATUSES = [
   'edit',
@@ -147,8 +155,33 @@ const isThrottleEnabled = computed(() => {
   )
 })
 
-const activeThrottleWaits = computed(
-  () => throttlePolicy.value?.liveStatus?.activeWaits || [],
+const isThrottleRunning = computed(() => {
+  const status = String(dataflow.value?.status || '').toLowerCase()
+  return Boolean(status) && !THROTTLE_TERMINAL_STATUSES.includes(status)
+})
+
+const isThrottlePolicyStale = computed(
+  () =>
+    isThrottleRunning.value &&
+    isThrottleMonitorPolicyStale(
+      throttleLastSuccessAt.value,
+      throttleClockNow.value,
+      throttleFetchFailed.value,
+    ),
+)
+
+const effectiveThrottleLiveStatus = computed(() =>
+  resolveEffectiveThrottleLiveStatus(
+    throttlePolicy.value,
+    isThrottlePolicyStale.value,
+    isThrottleRunning.value,
+  ),
+)
+
+const activeThrottleWaits = computed(() =>
+  isThrottlePolicyStale.value
+    ? []
+    : throttlePolicy.value?.liveStatus?.activeWaits || [],
 )
 
 function throttleWaitReasonLabel(reason?: ThrottleWaitReason | null): string {
@@ -230,37 +263,75 @@ async function fetchThrottleMonitorData(force = false) {
   const taskId = dataflow.value?.id
   if (!kind || !taskId) return
   const now = Date.now()
+  throttleClockNow.value = now
+  const requestKey = `${kind}:${taskId}`
+  if (requestKey !== lastThrottleTaskKey) {
+    lastThrottleTaskKey = requestKey
+    throttleTaskSwitchSeq++
+    inFlightThrottleRequest = null
+    throttlePolicy.value = null
+    throttleChanges.value = []
+    logCollectorOverview.value = null
+    throttleLastSuccessAt.value = 0
+    throttleFetchFailed.value = false
+    lastThrottleFetchAt = 0
+  }
+  if (inFlightThrottleRequest?.key === requestKey) {
+    return inFlightThrottleRequest.promise
+  }
   if (!force && now - lastThrottleFetchAt < 5000) return
   lastThrottleFetchAt = now
-  const seq = ++throttleFetchSeq
+  const switchSeq = throttleTaskSwitchSeq
 
   const silent = {
     skipErrorMessage: true,
     skipErrorHandler: true,
     skipAuthExpire: true,
   }
-  const [policy, changes, overview] = await withPassive(() =>
-    Promise.all([
-      getTaskThrottlePolicy(kind, taskId, silent).catch(() => null),
-      listTaskThrottleChanges(
-        kind,
-        taskId,
-        { page: 0, size: 100 },
-        silent,
-      ).catch(() => []),
-      kind === 'logCollector'
-        ? getLogCollectorThrottleOverview(taskId, silent).catch(() => null)
-        : Promise.resolve(null),
-    ]),
-  )
-  if (seq !== throttleFetchSeq || dataflow.value?.id !== taskId) {
-    return
-  }
-  if (policy) throttlePolicy.value = policy
-  if (Array.isArray(changes)) throttleChanges.value = changes
-  if (kind === 'logCollector') {
-    logCollectorOverview.value = overview
-  }
+  const promise = (async () => {
+    const [policy, changes, overview] = await withPassive(() =>
+      Promise.all([
+        getTaskThrottlePolicy(kind, taskId, silent).catch(() => null),
+        listTaskThrottleChanges(
+          kind,
+          taskId,
+          { page: 0, size: 100 },
+          silent,
+        ).catch(() => null),
+        kind === 'logCollector'
+          ? getLogCollectorThrottleOverview(taskId, silent).catch(() => null)
+          : Promise.resolve(null),
+      ]),
+    )
+    if (
+      switchSeq !== throttleTaskSwitchSeq ||
+      dataflow.value?.id !== taskId ||
+      normalizedThrottleKind.value !== kind
+    ) {
+      return
+    }
+    const finishedAt = Date.now()
+    throttleClockNow.value = finishedAt
+    if (policy) {
+      throttlePolicy.value = policy
+      throttleLastSuccessAt.value = finishedAt
+      throttleFetchFailed.value = false
+    } else {
+      throttleFetchFailed.value = true
+    }
+    if (Array.isArray(changes)) {
+      throttleChanges.value = changes
+    }
+    if (kind === 'logCollector' && overview) {
+      logCollectorOverview.value = overview
+    }
+  })().finally(() => {
+    if (inFlightThrottleRequest?.promise === promise) {
+      inFlightThrottleRequest = null
+    }
+  })
+  inFlightThrottleRequest = { key: requestKey, promise }
+  return promise
 }
 
 function stopThrottlePoll() {
@@ -1249,7 +1320,7 @@ onMounted(() => {
             </span>
             <TaskThrottleBadge
               :task-status="dataflow.status"
-              :live-status="throttlePolicy?.liveStatus"
+              :live-status="effectiveThrottleLiveStatus"
               compact
             />
           </div>
