@@ -48,6 +48,8 @@ import {
 } from './connectionAgentConflicts'
 import { getConnectionIcon } from './util'
 
+const fileConnectors = new Set(['json', 'csv', 'xml', 'file-stream', 'excel'])
+
 export default {
   name: 'DatabaseForm',
   components: {
@@ -102,7 +104,7 @@ export default {
       model: {
         config: null,
       },
-      isSavedSftpConnection: false,
+      savedSftpConnectionId: null,
       status: '',
       loadingFrom: true,
       dialogTestVisible: false,
@@ -225,8 +227,7 @@ export default {
           // 保存数据源
           const id = this.$route.params?.id
           const { pdkOptions } = this
-          const { __TAPDATA, ...formValues } =
-            this.$refs.schemaToForm?.getFormValues?.() || {}
+          const { __TAPDATA, ...formValues } = this.getConnectionFormValues()
           formValues.__connectionType = __TAPDATA.connection_type
           const params = Object.assign(
             {
@@ -303,7 +304,7 @@ export default {
     async startTest() {
       this.buried('connectionTest')
       this.checkAgent(() => {
-        this.validateConnectionTest().then(
+        this.schemaFormInstance.validate().then(
           () => {
             this.startTestPdk()
           },
@@ -317,40 +318,21 @@ export default {
         this.buried('connectionTestAgentFail')
       })
     },
-    shouldReuseSftpPassword({ protocol, sftpPassword }) {
-      return (
-        Boolean(this.$route.params.id) &&
-        this.pdkOptions.pdkId === 'excel' &&
-        this.isSavedSftpConnection &&
-        protocol === 'sftp' &&
-        (sftpPassword == null || sftpPassword === '')
-      )
-    },
-    async validateConnectionTest() {
-      const form = this.schemaFormInstance
-      try {
-        await form.validate()
-      } catch (errors) {
-        if (
-          !this.shouldReuseSftpPassword(form.values) ||
-          !Array.isArray(errors) ||
-          !errors.some(({ path }) => path === 'sftpPassword')
-        ) {
-          throw errors
-        }
-
-        // The server resolves the omitted password when testing the saved SFTP connection.
-        form.clearErrors('sftpPassword')
-        if (errors.some(({ path }) => path !== 'sftpPassword')) {
-          throw errors
-        }
+    getConnectionFormValues() {
+      const values = this.$refs.schemaToForm.getFormValues()
+      // Both test and update resolve an omitted password from the saved connection.
+      if (
+        this.savedSftpConnectionId &&
+        this.savedSftpConnectionId === this.$route.params.id &&
+        values.protocol === 'sftp' &&
+        (values.sftpPassword == null || values.sftpPassword === '')
+      ) {
+        delete values.sftpPassword
       }
+      return values
     },
     startTestPdk() {
-      const formValues = this.$refs.schemaToForm?.getFormValues?.()
-      if (this.shouldReuseSftpPassword(formValues)) {
-        delete formValues.sftpPassword
-      }
+      const formValues = this.getConnectionFormValues()
       const { __TAPDATA } = formValues
       formValues.__connectionType = __TAPDATA.connection_type
       Object.assign(this.model, __TAPDATA)
@@ -437,10 +419,9 @@ export default {
       const pdkHash = this.$route.query?.pdkHash
       const id = this.id || this.$route.params.id
 
-      this.isSavedSftpConnection = false
+      this.savedSftpConnectionId = null
       if (id) {
         await this.getPdkData(id)
-        this.isSavedSftpConnection = this.model.config?.protocol === 'sftp'
       }
 
       const data = await fetchDatabaseTypeByPdkHash(
@@ -836,8 +817,22 @@ export default {
         })
       }
 
-      const connectionProperties =
-        data?.properties?.connection?.properties || {}
+      const connectionProperties = {
+        ...data?.properties?.connection?.properties,
+      }
+      if (
+        id &&
+        fileConnectors.has(data.pdkId) &&
+        this.model.config?.protocol === 'sftp' &&
+        connectionProperties.sftpPassword
+      ) {
+        // Keep the connector schema required for new connections and protocol changes.
+        this.savedSftpConnectionId = id
+        connectionProperties.sftpPassword = {
+          ...connectionProperties.sftpPassword,
+          required: false,
+        }
+      }
       const { OPTIONAL_FIELDS } = connectionProperties
       delete connectionProperties.OPTIONAL_FIELDS
 
