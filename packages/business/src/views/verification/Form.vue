@@ -1058,6 +1058,7 @@ provide('ConnectorMap', ConnectorMap)
           >
             <ElSelect
               v-model="form.preferredAgentId"
+              :empty-values="[null, undefined]"
               class="form-select"
               filterable
               :loading="loadingAgents"
