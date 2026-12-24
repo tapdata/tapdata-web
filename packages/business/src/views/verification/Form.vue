@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import {
   type InspectAgent,
+  type AgentMode,
+  groupType,
+  inspectAgentMode,
   inspectAgentOptions,
   inspectAgentSettings,
 } from './inspect-agent'
@@ -196,7 +199,21 @@ const agentLabel = (agent: InspectAgent) => {
     : `${name} (${t('public_agent_status_offline')})`
 }
 
+const agentMode = ref<AgentMode>('auto')
 const agents = ref<InspectAgent[]>([])
+const agentGroups = ref<InspectAgent[]>([])
+const groupMembers = computed(
+  () =>
+    agentGroups.value.find((g) => g.processId === form.preferredAgentGroupId)
+      ?.accessNodes || [],
+)
+function changeAgentMode(mode: AgentMode) {
+  agentMode.value = mode
+  form.preferredAgentId = ''
+  form.preferredAgentGroupId = ''
+  form.priorityProcessId = ''
+  if (mode !== 'auto') void loadAgents()
+}
 const loadingAgents = ref(false)
 const loadAgents = async () => {
   if (loadingAgents.value) return
@@ -204,8 +221,10 @@ const loadAgents = async () => {
   try {
     const nodes: InspectAgent[] = await findAccessNodeInfo({})
     agents.value = inspectAgentOptions(nodes)
+    agentGroups.value = nodes.filter((n) => n.accessNodeType === groupType)
   } catch {
     agents.value = []
+    agentGroups.value = []
     ElMessage.error(t('packages_business_inspect_agent_load_failed'))
   } finally {
     loadingAgents.value = false
@@ -214,6 +233,8 @@ const loadAgents = async () => {
 
 const form = reactive({
   preferredAgentId: '',
+  preferredAgentGroupId: '',
+  priorityProcessId: '',
   flowId: '',
   name: '',
   mode: 'manual',
@@ -541,7 +562,13 @@ const getData = async (id: string) => {
 
       Object.assign(form, data)
       form.preferredAgentId = data.preferredAgentId || ''
-      if (form.preferredAgentId) await loadAgents()
+      form.preferredAgentGroupId = data.preferredAgentGroupId || ''
+      form.priorityProcessId = data.priorityProcessId || ''
+      agentMode.value = inspectAgentMode(
+        form.preferredAgentId,
+        form.preferredAgentGroupId,
+      )
+      if (agentMode.value !== 'auto') await loadAgents()
     }
   } catch (error) {
     console.error(error)
@@ -632,6 +659,10 @@ const goBack = async () => {
 const save = async (saveOnly = false) => {
   await baseForm.value.validate(async (valid: boolean) => {
     if (valid) {
+      if (agentMode.value === 'manual' && !form.preferredAgentId)
+        return ElMessage.error(t('packages_business_choose_agent'))
+      if (agentMode.value === 'group' && !form.preferredAgentGroupId)
+        return ElMessage.error(t('packages_business_choose_agent_group'))
       let tasks = conditionList.value
       // 自动过滤出完整数据，以及索引字段数量不相等的情况
       tasks = tasks.filter((t) => {
@@ -690,7 +721,12 @@ const save = async (saveOnly = false) => {
 
       await (form.id ? patchInspect : postInspect)(
         Object.assign({}, form, {
-          ...inspectAgentSettings(form.preferredAgentId),
+          ...inspectAgentSettings(
+            agentMode.value,
+            form.preferredAgentId,
+            form.preferredAgentGroupId,
+            form.priorityProcessId,
+          ),
           fullMatchKeep: form.keep,
           status: saveOnly ? 'waiting' : 'scheduling',
           ping_time: 0,
@@ -1057,10 +1093,56 @@ provide('ConnectorMap', ConnectorMap)
             :label="$t('packages_business_inspect_agent')"
           >
             <ElSelect
-              v-model="form.preferredAgentId"
-              :empty-values="[null, undefined]"
+              :model-value="agentMode"
+              class="form-select"
+              @change="changeAgentMode"
+            >
+              <ElOption
+                value="auto"
+                :label="$t('packages_business_inspect_agent_auto')"
+              />
+              <ElOption
+                value="manual"
+                :label="$t('packages_business_connection_form_manual')"
+              />
+              <ElOption
+                value="group"
+                :label="$t('packages_business_connection_form_group')"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem
+            v-if="agentMode === 'group'"
+            class="form-item"
+            :label="$t('packages_business_choose_agent_group')"
+            required
+          >
+            <ElSelect
+              v-model="form.preferredAgentGroupId"
               class="form-select"
               filterable
+              :loading="loadingAgents"
+              @change="form.priorityProcessId = ''"
+              @visible-change="(open) => open && loadAgents()"
+            >
+              <ElOption
+                v-for="group in agentGroups"
+                :key="group.processId"
+                :value="group.processId"
+                :label="group.accessNodeName || group.processId"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem
+            v-if="agentMode === 'group' && form.preferredAgentGroupId"
+            class="form-item"
+            :label="$t('packages_business_priorityProcessId')"
+          >
+            <ElSelect
+              v-model="form.priorityProcessId"
+              class="form-select"
+              filterable
+              :empty-values="[null, undefined]"
               :loading="loadingAgents"
               @visible-change="(open) => open && loadAgents()"
             >
@@ -1068,6 +1150,28 @@ provide('ConnectorMap', ConnectorMap)
                 value=""
                 :label="$t('packages_business_inspect_agent_auto')"
               />
+              <ElOption
+                v-for="agent in groupMembers"
+                :key="agent.processId"
+                :value="agent.processId"
+                :label="agentLabel(agent)"
+                :disabled="agent.status !== 'running'"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem
+            v-if="agentMode === 'manual'"
+            class="form-item"
+            :label="$t('packages_business_choose_agent')"
+            required
+          >
+            <ElSelect
+              v-model="form.preferredAgentId"
+              class="form-select"
+              filterable
+              :loading="loadingAgents"
+              @visible-change="(open) => open && loadAgents()"
+            >
               <ElOption
                 v-for="agent in agents"
                 :key="agent.processId"

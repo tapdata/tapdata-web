@@ -3,17 +3,23 @@ export interface InspectAgent {
   agentName?: string
   hostName?: string
   status: string
+  accessNodeName?: string
   accessNodeType?: string
   accessNodes?: InspectAgent[]
+}
+
+export const groupType = 'MANUALLY_SPECIFIED_BY_THE_USER_AGENT_GROUP'
+export type AgentMode = 'auto' | 'manual' | 'group'
+
+export function inspectAgentMode(node?: string, group?: string): AgentMode {
+  return group ? 'group' : node ? 'manual' : 'auto'
 }
 
 export function inspectAgentOptions(nodes: InspectAgent[]) {
   const options = new Map<string, InspectAgent>()
   for (const node of nodes) {
     const members =
-      node.accessNodeType === 'MANUALLY_SPECIFIED_BY_THE_USER_AGENT_GROUP'
-        ? node.accessNodes || []
-        : [node]
+      node.accessNodeType === groupType ? node.accessNodes || [] : [node]
     for (const member of members) {
       if (member.processId) options.set(member.processId, member)
     }
@@ -22,6 +28,16 @@ export function inspectAgentOptions(nodes: InspectAgent[]) {
 }
 
 // Empty string explicitly clears a persisted preference in partial updates.
-export function inspectAgentSettings(preferredAgentId?: string | null) {
-  return { agentId: undefined, preferredAgentId: preferredAgentId || '' }
+export function inspectAgentSettings(
+  mode: AgentMode,
+  node = '',
+  group = '',
+  priority = '',
+) {
+  return {
+    agentId: undefined,
+    preferredAgentId: mode === 'manual' ? node : '',
+    preferredAgentGroupId: mode === 'group' ? group : '',
+    priorityProcessId: mode === 'group' && group ? priority : '',
+  }
 }
