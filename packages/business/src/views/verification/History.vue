@@ -129,6 +129,16 @@ export default {
           </template>
         </el-table-column>
         <el-table-column
+          :label="$t('packages_business_inspect_agent')"
+          min-width="180"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            {{ row.agentName || row.agentId || '-' }}
+            <span v-if="row.agentIp">({{ row.agentIp }})</span>
+          </template>
+        </el-table-column>
+        <el-table-column
           :label="$t('packages_business_verification_completeTime')"
           prop="last_updated"
           align="center"

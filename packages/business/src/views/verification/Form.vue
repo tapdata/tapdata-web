@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import {
+  type InspectAgent,
+  inspectAgentOptions,
+  inspectAgentSettings,
+} from './inspect-agent'
+import { findAccessNodeInfo } from '@tap/api/src/core/cluster'
 import { fetchDatabaseTypes } from '@tap/api/src/core/database-types'
 import {
   findOneInspect,
@@ -183,7 +189,31 @@ const STATUS_MAP = {
   },
 }
 
+const agentLabel = (agent: InspectAgent) => {
+  const name = agent.agentName || agent.hostName || agent.processId
+  return agent.status === 'running'
+    ? name
+    : `${name} (${t('public_agent_status_offline')})`
+}
+
+const agents = ref<InspectAgent[]>([])
+const loadingAgents = ref(false)
+const loadAgents = async () => {
+  if (loadingAgents.value) return
+  loadingAgents.value = true
+  try {
+    const nodes: InspectAgent[] = await findAccessNodeInfo({})
+    agents.value = inspectAgentOptions(nodes)
+  } catch {
+    agents.value = []
+    ElMessage.error(t('packages_business_inspect_agent_load_failed'))
+  } finally {
+    loadingAgents.value = false
+  }
+}
+
 const form = reactive({
+  preferredAgentId: '',
   flowId: '',
   name: '',
   mode: 'manual',
@@ -510,6 +540,8 @@ const getData = async (id: string) => {
       delete data.tasks
 
       Object.assign(form, data)
+      form.preferredAgentId = data.preferredAgentId || ''
+      if (form.preferredAgentId) await loadAgents()
     }
   } catch (error) {
     console.error(error)
@@ -658,6 +690,7 @@ const save = async (saveOnly = false) => {
 
       await (form.id ? patchInspect : postInspect)(
         Object.assign({}, form, {
+          ...inspectAgentSettings(form.preferredAgentId),
           fullMatchKeep: form.keep,
           status: saveOnly ? 'waiting' : 'scheduling',
           ping_time: 0,
@@ -1018,6 +1051,31 @@ provide('ConnectorMap', ConnectorMap)
               $t('packages_business_verification_form_gaojipeizhi')
             }}</span>
           </template>
+          <ElFormItem
+            class="form-item"
+            prop="preferredAgentId"
+            :label="$t('packages_business_inspect_agent')"
+          >
+            <ElSelect
+              v-model="form.preferredAgentId"
+              class="form-select"
+              filterable
+              :loading="loadingAgents"
+              @visible-change="(open) => open && loadAgents()"
+            >
+              <ElOption
+                value=""
+                :label="$t('packages_business_inspect_agent_auto')"
+              />
+              <ElOption
+                v-for="agent in agents"
+                :key="agent.processId"
+                :value="agent.processId"
+                :disabled="agent.status !== 'running'"
+                :label="agentLabel(agent)"
+              />
+            </ElSelect>
+          </ElFormItem>
           <ElFormItem
             v-if="!['hash', 'custom_query'].includes(form.inspectMethod)"
             class="form-item"
