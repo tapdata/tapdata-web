@@ -330,19 +330,19 @@ export default {
       const form = this.schemaFormInstance
       try {
         await form.validate()
-      } catch (errors) {
+      } catch (error) {
         if (
           !this.shouldReuseSftpPassword(form.values) ||
-          !Array.isArray(errors) ||
-          !errors.some(({ path }) => path === 'sftpPassword')
+          !Array.isArray(error) ||
+          !error.some(({ path }) => path === 'sftpPassword')
         ) {
-          throw errors
+          throw error
         }
 
         // The server resolves the omitted password when testing the saved SFTP connection.
         form.clearErrors('sftpPassword')
-        if (errors.some(({ path }) => path !== 'sftpPassword')) {
-          throw errors
+        if (error.some(({ path }) => path !== 'sftpPassword')) {
+          throw error
         }
       }
     },
