@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { fetchClusterStates } from '@tap/api/src/core/cluster'
+import {
+  fetchClusterStates,
+  findAccessNodeInfo,
+} from '@tap/api/src/core/cluster'
+import { flattenAccessNodeOptions } from '@tap/business/src/shared/node-task-summary'
 import {
   cancelTaskRebalance,
   cancelTaskRebalanceJob,
@@ -21,22 +25,32 @@ import { Modal } from '@tap/component/src/modal'
 import { useI18n } from '@tap/i18n'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import {
+  canOpenTaskMonitorForSyncType,
+  TASK_MONITOR_ROUTE_MAP,
+} from '@/views/dashboard/dashboard-view'
 import TaskRebalanceDrawer from '../cluster/TaskRebalanceDrawer.vue'
 
 const { t } = useI18n()
 const $has = useHas()
 const router = useRouter()
 
-const SYNC_TYPE_ROUTE_MAP: Record<string, string> = {
-  sync: 'TaskMonitor',
-  migrate: 'MigrationMonitor',
-  logCollector: 'SharedMiningMonitor',
-  mem_cache: 'SharedCacheMonitor',
-  connHeartbeat: 'HeartbeatMonitor',
+const resolveMonitorRouteCode = (routeName: string): string | undefined => {
+  const resolved = router.resolve({ name: routeName, params: { id: '0' } })
+  return resolved?.meta?.code as string | undefined
+}
+
+function canOpenTaskMonitor(syncType?: string): boolean {
+  return canOpenTaskMonitorForSyncType(
+    syncType,
+    (code) => Boolean($has(code)),
+    resolveMonitorRouteCode,
+  )
 }
 
 function openTaskMonitor(taskId: string, syncType: string) {
-  const name = SYNC_TYPE_ROUTE_MAP[syncType]
+  if (!canOpenTaskMonitor(syncType)) return
+  const name = TASK_MONITOR_ROUTE_MAP[syncType]
   if (!name) return
   const { href } = router.resolve({ name, params: { id: taskId } })
   window.open(href, '_blank')
@@ -44,6 +58,9 @@ function openTaskMonitor(taskId: string, syncType: string) {
 
 const hasEditPermission = computed(() => {
   return $has('v2_task_rebalance_Edit')
+})
+const hasClusterReadPermission = computed(() => {
+  return $has('v2_cluster-management_menu') || $has('v2_dashboard')
 })
 
 type JobCategory = 'running' | 'pending' | 'failed' | 'skipped' | 'success'
@@ -70,7 +87,19 @@ function toPercent(val?: number | string | null): number {
 
 // 1. Node list — runs once on mount, no polling needed.
 const { data: clusterStates } = useRequest(
-  () => fetchClusterStates({ limit: 200 }),
+  async () => {
+    if (hasClusterReadPermission.value) {
+      return fetchClusterStates({ limit: 200 })
+    }
+    const nodes = await findAccessNodeInfo()
+    return {
+      items: flattenAccessNodeOptions(nodes).map((n) => ({
+        agentName: n.label,
+        status: n.status,
+        systemInfo: { process_id: n.value, hostname: n.label },
+      })),
+    }
+  },
   { initialData: null },
 )
 
@@ -87,6 +116,7 @@ const emptyMetricMap: MetricMap = {}
 
 const { data: workerMetrics, run: runWorkerMetrics } = usePollingRequest(
   async (): Promise<MetricMap> => {
+    if (!hasClusterReadPermission.value) return emptyMetricMap
     const ids = processIds.value
     if (!ids.length) return emptyMetricMap
     const res = await fetchWorkers({
@@ -654,7 +684,7 @@ onUnmounted(stopDetailPolling)
                   >
                     <template #default="{ row }">
                       <el-link
-                        v-if="row.syncType"
+                        v-if="canOpenTaskMonitor(row.syncType)"
                         class="task-name-link"
                         :underline="false"
                         type="primary"

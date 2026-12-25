@@ -23,6 +23,7 @@ import PageContainer from '@tap/business/src/components/PageContainer.vue'
 import TaskThrottleBadge from '@tap/business/src/components/task-throttle/TaskThrottleBadge.vue'
 import TaskThrottleMetricsDialog from '@tap/business/src/components/task-throttle/TaskThrottleMetricsDialog.vue'
 import { THROTTLE_METER_VERSION } from '@tap/business/src/components/task-throttle/utils'
+import { useHas } from '@tap/business/src/composables/useHas'
 import Chart from '@tap/component/src/chart/Chart.vue'
 import CountUp from '@tap/component/src/CountUp.vue'
 import { useI18n } from '@tap/i18n'
@@ -33,9 +34,23 @@ import { isNumber } from 'lodash-es'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { STATUS_MAP as DASHBOARD_STATUS_MAP } from './const'
+import {
+  formatAgentMetricValues,
+  getAgentUsagePercent,
+  getTopTaskRowKey,
+  isRestrictedTopTask,
+  TASK_MONITOR_ROUTE_MAP,
+  type RawWorkerMetricValues,
+  type TopTaskLike,
+} from './dashboard-view'
 
 const router = useRouter()
 const { t } = useI18n()
+const $has = useHas()
+
+const canViewCluster = computed(() => $has('v2_cluster-management_menu'))
+const canViewMigrateList = computed(() => $has('v2_data_replication'))
+const canViewSyncList = computed(() => $has('v2_data_flow'))
 
 // ── State ──────────────────────────────────────────────
 const loading = ref(false)
@@ -490,16 +505,22 @@ const topTasks = computed<TaskDashboardTopTask[]>(() => {
   return (list || []).slice(0, topTaskLimit.value)
 })
 
-function goToMonitor(task: { taskId: string; syncType?: string }) {
-  const routeName =
-    task.syncType === 'migrate'
-      ? 'MigrationMonitor'
-      : task.syncType === 'logCollector'
-        ? 'SharedMiningMonitor'
-        : 'TaskMonitor'
-  const route = { name: routeName, params: { id: task.taskId } }
-  const href = router.resolve(route).href
-  window.open(href, '_blank')
+type RankedTask = TopTaskLike & { taskKind?: string }
+
+function resolveTaskMonitor(task: RankedTask) {
+  if (isRestrictedTopTask(task) || !task.taskId) return
+  const kind = task.syncType ?? task.taskKind
+  const name = kind && TASK_MONITOR_ROUTE_MAP[kind]
+  if (!name) return
+  const route = router.resolve({ name, params: { id: task.taskId } })
+  const code = route.meta.code as string | undefined
+  if (code && !$has(code)) return
+  return route
+}
+
+function goToMonitor(task: RankedTask) {
+  const route = resolveTaskMonitor(task)
+  if (route) window.open(route.href, '_blank')
 }
 
 function taskKindLabel(kind?: string): string {
@@ -598,16 +619,12 @@ function getAgentStatus(node: AgentNode) {
   return 'warning'
 }
 
-function getCpuUsage(node: AgentNode): number {
-  const val = node.metricValues?.CpuUsage
-  if (!val) return 0
-  return Number((Number.parseFloat(String(val)) || 0).toFixed(2))
+function getCpuUsage(node: AgentNode): number | null {
+  return getAgentUsagePercent(node, 'CpuUsage')
 }
 
-function getMemUsage(node: AgentNode): number {
-  const val = node.metricValues?.HeapMemoryUsage
-  if (!val) return 0
-  return Number((Number.parseFloat(String(val)) || 0).toFixed(2))
+function getMemUsage(node: AgentNode): number | null {
+  return getAgentUsagePercent(node, 'HeapMemoryUsage')
 }
 
 function usageBarColor(pct: number) {
@@ -618,6 +635,8 @@ function usageBarColor(pct: number) {
 
 function navigateToTaskList(node: AgentNode, syncType: 'migrate' | 'sync') {
   if (!node.processId) return
+  if (syncType === 'migrate' && !canViewMigrateList.value) return
+  if (syncType === 'sync' && !canViewSyncList.value) return
   const routeName = syncType === 'migrate' ? 'migrateList' : 'dataflowList'
   router.push({
     name: routeName,
@@ -874,26 +893,22 @@ async function fetchClusterData() {
         getProcessInfo(processIds).catch(() => null),
       ])
 
-      const metricMap: Record<
-        string,
-        { CpuUsage: string; HeapMemoryUsage: string }
-      > = {}
+      const rawMetricMap: Record<string, RawWorkerMetricValues> = {}
       if (workerResponse?.items?.length) {
         for (const w of workerResponse.items) {
-          if (w.metricValues) {
-            metricMap[(w as any).process_id] = {
-              CpuUsage: `${(((w.metricValues as any).CpuUsage ?? 0) * 100).toFixed(2)}%`,
-              HeapMemoryUsage: `${(((w.metricValues as any).HeapMemoryUsage ?? 0) * 100).toFixed(2)}%`,
-            }
+          if (w.metricValues && (w as any).process_id) {
+            rawMetricMap[(w as any).process_id] =
+              w.metricValues as RawWorkerMetricValues
           }
         }
       }
 
       for (const node of items) {
         if (node.processId) {
-          if (metricMap[node.processId]) {
-            node.metricValues = metricMap[node.processId]
-          }
+          node.metricValues = formatAgentMetricValues(
+            node,
+            rawMetricMap[node.processId],
+          )
           if (processData && (processData as any)[node.processId]) {
             node.runningTaskNum = (processData as any)[
               node.processId
@@ -983,6 +998,7 @@ function onTopTaskLimitChange() {
 
 // ── Navigation ─────────────────────────────────────────
 function navigateToCluster() {
+  if (!canViewCluster.value) return
   router.push({ name: 'clusterManagement' })
 }
 
@@ -1371,20 +1387,25 @@ onBeforeUnmount(() => {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="(item, idx) in dataRateItems" :key="item.taskId">
+                    <tr
+                      v-for="(item, idx) in dataRateItems"
+                      :key="getTopTaskRowKey(item, idx)"
+                    >
                       <td class="text-secondary">{{ idx + 1 }}</td>
                       <td class="font-semibold">
                         <div class="inline-flex align-center gap-2 flex-wrap">
+                          <span
+                            v-if="isRestrictedTopTask(item)"
+                            class="text-secondary"
+                            >{{ t('dashboard_odh_restricted_task') }}</span
+                          >
                           <a
+                            v-else-if="resolveTaskMonitor(item)"
                             class="color-primary cursor-pointer text-decoration-none"
-                            @click="
-                              goToMonitor({
-                                taskId: item.taskId,
-                                syncType: item.taskKind,
-                              })
-                            "
+                            @click="goToMonitor(item)"
                             >{{ item.taskName }}</a
                           >
+                          <span v-else>{{ item.taskName }}</span>
                           <TaskThrottleBadge
                             v-if="item.liveStatus"
                             :task-status="
@@ -1484,20 +1505,22 @@ onBeforeUnmount(() => {
                 >
                   <div class="flex flex-column gap-1 fs-8 text-secondary">
                     <div
-                      v-for="ex in dataRateRanking.excluded"
-                      :key="ex.taskId"
+                      v-for="(ex, idx) in dataRateRanking.excluded"
+                      :key="getTopTaskRowKey(ex, idx)"
                       class="flex justify-content-between"
                     >
+                      <span
+                        v-if="isRestrictedTopTask(ex)"
+                        class="text-secondary"
+                        >{{ t('dashboard_odh_restricted_task') }}</span
+                      >
                       <a
+                        v-else-if="resolveTaskMonitor(ex)"
                         class="color-primary cursor-pointer text-decoration-none"
-                        @click="
-                          goToMonitor({
-                            taskId: ex.taskId,
-                            syncType: ex.taskKind,
-                          })
-                        "
+                        @click="goToMonitor(ex)"
                         >{{ ex.taskName || ex.taskId }}</a
                       >
+                      <span v-else>{{ ex.taskName || ex.taskId }}</span>
                       <span>
                         {{ excludedReasonLabel(ex.reason) }} ({{
                           `${Math.round((ex.coverageRatio ?? 0) * 100)}%`
@@ -1525,14 +1548,24 @@ onBeforeUnmount(() => {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="(task, idx) in topTasks" :key="task.taskId">
+                  <tr
+                    v-for="(task, idx) in topTasks"
+                    :key="getTopTaskRowKey(task, idx)"
+                  >
                     <td class="text-secondary">{{ idx + 1 }}</td>
                     <td class="font-semibold">
+                      <span
+                        v-if="isRestrictedTopTask(task)"
+                        class="text-secondary"
+                        >{{ t('dashboard_odh_restricted_task') }}</span
+                      >
                       <a
+                        v-else-if="resolveTaskMonitor(task)"
                         class="color-primary cursor-pointer text-decoration-none"
                         @click="goToMonitor(task)"
                         >{{ task.taskName }}</a
                       >
+                      <span v-else>{{ task.taskName }}</span>
                     </td>
                     <td class="text-end">
                       <span
@@ -1591,7 +1624,7 @@ onBeforeUnmount(() => {
                 <tr
                   v-for="node in agentNodes"
                   :key="node.id"
-                  class="cursor-pointer"
+                  :class="{ 'cursor-pointer': canViewCluster }"
                   @click="navigateToCluster"
                 >
                   <td>
@@ -1626,7 +1659,10 @@ onBeforeUnmount(() => {
                     </span>
                   </td>
                   <td>
-                    <div class="flex align-items-center gap-2">
+                    <div
+                      v-if="getCpuUsage(node) !== null"
+                      class="flex align-items-center gap-2"
+                    >
                       <span class="fs-7 font-semibold" style="min-width: 36px"
                         >{{ getCpuUsage(node) }}%</span
                       >
@@ -1634,15 +1670,21 @@ onBeforeUnmount(() => {
                         <div
                           class="dashboard__usage-bar-fill"
                           :style="{
-                            width: `${Math.min(getCpuUsage(node), 100)}%`,
-                            backgroundColor: usageBarColor(getCpuUsage(node)),
+                            width: `${Math.min(getCpuUsage(node) ?? 0, 100)}%`,
+                            backgroundColor: usageBarColor(
+                              getCpuUsage(node) ?? 0,
+                            ),
                           }"
                         />
                       </div>
                     </div>
+                    <span v-else class="text-secondary">-</span>
                   </td>
                   <td>
-                    <div class="flex align-items-center gap-2">
+                    <div
+                      v-if="getMemUsage(node) !== null"
+                      class="flex align-items-center gap-2"
+                    >
                       <span class="fs-7 font-semibold" style="min-width: 36px"
                         >{{ getMemUsage(node) }}%</span
                       >
@@ -1650,16 +1692,20 @@ onBeforeUnmount(() => {
                         <div
                           class="dashboard__usage-bar-fill"
                           :style="{
-                            width: `${Math.min(getMemUsage(node), 100)}%`,
-                            backgroundColor: usageBarColor(getMemUsage(node)),
+                            width: `${Math.min(getMemUsage(node) ?? 0, 100)}%`,
+                            backgroundColor: usageBarColor(
+                              getMemUsage(node) ?? 0,
+                            ),
                           }"
                         />
                       </div>
                     </div>
+                    <span v-else class="text-secondary">-</span>
                   </td>
                   <td class="text-end font-mono font-semibold">
                     <el-button
                       v-if="
+                        canViewMigrateList &&
                         node.runningTaskNum?.migrate &&
                         node.runningTaskNum?.migrate > 0
                       "
@@ -1673,11 +1719,22 @@ onBeforeUnmount(() => {
                         {{ node.runningTaskNum?.migrate || 0 }}
                       </span>
                     </el-button>
+                    <span
+                      v-else-if="
+                        node.runningTaskNum?.migrate &&
+                        node.runningTaskNum?.migrate > 0
+                      "
+                      class="font-mono font-semibold"
+                    >
+                      {{ node.runningTaskNum.migrate }}
+                    </span>
                     <span v-else>-</span>
                   </td>
                   <td class="text-end font-mono font-semibold">
                     <el-button
-                      v-if="node.runningTaskNum?.sync > 0"
+                      v-if="
+                        canViewSyncList && (node.runningTaskNum?.sync ?? 0) > 0
+                      "
                       type="primary"
                       plain
                       round
@@ -1688,6 +1745,12 @@ onBeforeUnmount(() => {
                         {{ node.runningTaskNum?.sync || 0 }}
                       </span>
                     </el-button>
+                    <span
+                      v-else-if="(node.runningTaskNum?.sync ?? 0) > 0"
+                      class="font-mono font-semibold"
+                    >
+                      {{ node.runningTaskNum?.sync }}
+                    </span>
                     <span v-else>-</span>
                   </td>
                 </tr>

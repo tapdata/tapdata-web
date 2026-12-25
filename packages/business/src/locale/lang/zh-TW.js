@@ -2122,4 +2122,6 @@ export default {
     '以選定視窗內估算位元組總量除以有效覆蓋時長，同口徑有效覆蓋率達 90% 才入榜；正常上報的 0 速率計為有效零值，缺測與時鐘未對齊時段自動剔除。',
   packages_business_task_throttle_metrics_dialog_footnote:
     '速率按壓縮前的任務事件大小估算，1 MB = 1,000,000 位元組；機房出口實際網路流量以網路側測量為準。',
+  packages_business_node_task_visibility_summary:
+    '節點共 {total} 個任務，你可查看其中 {visible} 個',
 }

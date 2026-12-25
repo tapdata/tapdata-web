@@ -2133,4 +2133,6 @@ export default {
     '用选定窗口内估算字节总量除以有效覆盖时长，同口径有效覆盖率达到 90% 才入榜；正常上报的 0 速率计为有效零值，缺测与时钟未对齐时段自动剔除。',
   packages_business_task_throttle_metrics_dialog_footnote:
     '速率按压缩前的任务事件大小估算，1 MB = 1,000,000 字节；机房出口实际网络流量以网络侧测量为准。',
+  packages_business_node_task_visibility_summary:
+    '节点共 {total} 个任务，你可查看其中 {visible} 个',
 }

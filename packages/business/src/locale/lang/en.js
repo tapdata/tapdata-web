@@ -2362,4 +2362,6 @@ export default {
     'Divides total estimated bytes by valid covered seconds in the selected window; requires at least 90% same-version coverage. Idle 0 rates count as valid zero, while missing or clock-unaligned windows are excluded.',
   packages_business_task_throttle_metrics_dialog_footnote:
     'Rates estimate uncompressed task event size using 1 MB = 1,000,000 bytes; actual data-center egress bandwidth is measured at the network layer.',
+  packages_business_node_task_visibility_summary:
+    'The node has {total} tasks in total; you can view {visible} of them',
 }
