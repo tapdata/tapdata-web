@@ -1209,4 +1209,59 @@ export default {
   packages_dag_field_processor_empty_masked: '暂无已屏蔽字段',
   packages_dag_field_processor_empty_search: '无匹配字段',
   packages_dag_field_processor_show_all_fields: '查看全部字段',
+  packages_dag_task_throttle_estimated_data_rate: '估算同步数据速率 (MB/s)',
+  packages_dag_task_throttle_estimated_data_rate_tip:
+    '按统一 event-v1 口径持续估算任务字节速率（全量取同批首条事件估算字节乘批条数；增量按表 × DML 类型样本均值估算）。支持区分样本积累中、缺测与历史计量口径。',
+  packages_dag_task_throttle_applied_limit_series: '已应用上限',
+  packages_dag_task_throttle_sidebar_title: '限速与流量状态',
+  packages_dag_task_throttle_sample_interval_label:
+    '增量采样间隔：{seconds} 秒',
+  packages_dag_task_throttle_sample_interval_title: '增量采样间隔',
+  packages_dag_task_throttle_sample_interval_value: '{seconds} 秒',
+  packages_dag_task_throttle_limit_off: '未启用',
+  packages_dag_task_throttle_meter_version_label: '计量口径：{version}',
+  packages_dag_task_throttle_view_changes: '查看变更记录',
+  packages_dag_task_throttle_tab_changes: '限速变更记录',
+  packages_dag_task_throttle_save_blocked_start:
+    '限速策略校验或保存失败，已阻止启动任务。请在修复参数或重试保存后重新启动。',
+  packages_dag_task_throttle_wait_reasons: '当前等待原因',
+  packages_dag_task_throttle_log_status_label: '日志保留状态',
+  packages_dag_task_throttle_partial_save_warn:
+    '任务基础配置已保存，但限速策略保存失败，请修复后重试保存限速配置。',
+  packages_dag_task_throttle_sample_interval_unavailable: '不可用',
+  packages_dag_task_throttle_rate_quality_partial:
+    '部分时段样本缺失或采样质量未就绪，缺失点按空缺（-）展示，与有效 0 速率区分',
+  packages_dag_task_throttle_rate_legacy_notice:
+    '当前展示为历史计量口径（非 event-v1 估算速率）',
+  packages_dag_js_new_field_order_title: '新增字段排列顺序',
+  packages_dag_js_new_field_order_tooltip:
+    '可选。仅对本节点新增且该表实际输出的字段生效，按以下顺序追加在表末尾；源表已有同名字段与未列入清单的新增字段保持原位。若目标节点已单独保存表列序，以目标节点设置为准。',
+  packages_dag_js_new_field_order_placeholder:
+    '输入字段名（如 cdc_create_time，不含 record.），回车添加',
+  packages_dag_js_new_field_order_add: '添加',
+  packages_dag_js_new_field_order_extract: '从脚本提取',
+  packages_dag_js_new_field_order_clear: '清空',
+  packages_dag_js_new_field_order_extract_empty:
+    '未在脚本中识别到新增字段（支持 record.xxx =、Object.assign、return { ...record, ... } 等），请手动输入。',
+  packages_dag_js_new_field_order_extract_only_existing:
+    '脚本中的字段均为源表已有字段（{fields}），未发现新增字段。',
+  packages_dag_js_new_field_order_extract_all_exist:
+    '脚本中的新增字段均已在排序列表中。',
+  packages_dag_js_new_field_order_extract_all_exist_with_excluded:
+    '脚本中的新增字段均已在排序列表中（已自动排除 {count} 个源表已有字段：{fields}）。',
+  packages_dag_js_new_field_order_extract_added:
+    '已从脚本提取并追加 {count} 个新增字段。',
+  packages_dag_js_new_field_order_extract_added_with_excluded:
+    '已从脚本提取并追加 {count} 个新增字段（已自动排除 {excludedCount} 个源表已有字段：{fields}）。',
+  packages_dag_js_new_field_order_prefix_warning:
+    '检测到 record. 前缀，字段名通常不含 record.',
+  packages_dag_js_new_field_order_strip_prefix: '去掉前缀',
+  packages_dag_js_new_field_order_empty_tip:
+    '未配置时保持默认顺序（新增字段按脚本添加顺序排在表末尾）。',
+  packages_dag_js_new_field_order_duplicate: '存在重复字段名：{field}',
+  packages_dag_js_new_field_order_empty_error: '字段名不能为空',
+  packages_dag_js_new_field_order_drag: '拖动调整顺序',
+  packages_dag_js_new_field_order_move_up: '上移',
+  packages_dag_js_new_field_order_move_down: '下移',
+  packages_dag_js_new_field_order_remove: '移除',
 }

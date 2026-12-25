@@ -1370,4 +1370,59 @@ export default {
   packages_dag_field_processor_empty_masked: 'No masked fields',
   packages_dag_field_processor_empty_search: 'No matching fields',
   packages_dag_field_processor_show_all_fields: 'View all fields',
+  packages_dag_task_throttle_estimated_data_rate: 'Estimated Data Rate (MB/s)',
+  packages_dag_task_throttle_estimated_data_rate_tip:
+    'Continuously estimates task data rate using event-v1 bytes (full-sync: first event per batch x count; CDC: per-table x DML sample average). Distinguishes accumulating, missing, and legacy metrics.',
+  packages_dag_task_throttle_applied_limit_series: 'Applied Limit',
+  packages_dag_task_throttle_sidebar_title: 'Throttling & Traffic Status',
+  packages_dag_task_throttle_sample_interval_label:
+    'CDC Sample Interval: {seconds}s',
+  packages_dag_task_throttle_sample_interval_title: 'CDC Sample Interval',
+  packages_dag_task_throttle_sample_interval_value: '{seconds}s',
+  packages_dag_task_throttle_limit_off: 'Disabled',
+  packages_dag_task_throttle_meter_version_label: 'Meter: {version}',
+  packages_dag_task_throttle_view_changes: 'View Change Log',
+  packages_dag_task_throttle_tab_changes: 'Throttle Changes',
+  packages_dag_task_throttle_save_blocked_start:
+    'Throttling policy validation or save failed; task start blocked. Fix parameters or retry saving before starting.',
+  packages_dag_task_throttle_wait_reasons: 'Active Wait Causes',
+  packages_dag_task_throttle_log_status_label: 'Log Retention Status',
+  packages_dag_task_throttle_partial_save_warn:
+    'Task settings were saved, but the throttling policy failed to save. Fix or retry saving throttling before starting.',
+  packages_dag_task_throttle_sample_interval_unavailable: 'Unavailable',
+  packages_dag_task_throttle_rate_quality_partial:
+    'Some sampling points are missing or unready; gaps are shown as "-" rather than 0.',
+  packages_dag_task_throttle_rate_legacy_notice:
+    'Showing legacy byte metering (non-event-v1 estimated data rate).',
+  packages_dag_js_new_field_order_title: 'New Field Order',
+  packages_dag_js_new_field_order_tooltip:
+    'Optional. Applies only to fields newly added by this JS node and present in each table output, appending them at the end in this order. Existing source fields and unlisted new fields keep their relative positions. Explicit target node column order takes precedence.',
+  packages_dag_js_new_field_order_placeholder:
+    'Enter field name (e.g. cdc_create_time, without record.)',
+  packages_dag_js_new_field_order_add: 'Add',
+  packages_dag_js_new_field_order_extract: 'Extract from script',
+  packages_dag_js_new_field_order_clear: 'Clear',
+  packages_dag_js_new_field_order_extract_empty:
+    'No new field assignments found (supports record.xxx =, Object.assign, return { ...record, ... }, etc.).',
+  packages_dag_js_new_field_order_extract_only_existing:
+    'All extracted fields already exist in the source schema ({fields}); no new fields found.',
+  packages_dag_js_new_field_order_extract_all_exist:
+    'All new fields extracted from script are already in the list.',
+  packages_dag_js_new_field_order_extract_all_exist_with_excluded:
+    'All extracted new fields are already in the list (excluded {count} existing source field(s): {fields}).',
+  packages_dag_js_new_field_order_extract_added:
+    'Extracted and added {count} new field(s) from script.',
+  packages_dag_js_new_field_order_extract_added_with_excluded:
+    'Extracted and added {count} new field(s) (excluded {excludedCount} existing source field(s): {fields}).',
+  packages_dag_js_new_field_order_prefix_warning:
+    'Detected "record." prefix; field names usually omit "record.".',
+  packages_dag_js_new_field_order_strip_prefix: 'Remove prefix',
+  packages_dag_js_new_field_order_empty_tip:
+    'When empty, default ordering applies (new fields are appended in script insertion order).',
+  packages_dag_js_new_field_order_duplicate: 'Duplicate field name: {field}',
+  packages_dag_js_new_field_order_empty_error: 'Field name cannot be empty',
+  packages_dag_js_new_field_order_drag: 'Drag to reorder',
+  packages_dag_js_new_field_order_move_up: 'Move up',
+  packages_dag_js_new_field_order_move_down: 'Move down',
+  packages_dag_js_new_field_order_remove: 'Remove',
 }

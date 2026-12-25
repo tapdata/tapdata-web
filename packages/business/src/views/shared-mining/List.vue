@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { fetchClusterStates } from '@tap/api/src/core/cluster'
+import { findAccessNodeInfo } from '@tap/api/src/core/cluster'
+import {
+  extractNodeTaskSummary,
+  flattenAccessNodeOptions,
+  type NodeTaskSummary,
+} from '../../shared/node-task-summary'
 import {
   checkLogcollector,
   fetchLogcollector,
@@ -15,6 +20,10 @@ import {
   forceStopTask,
   taskConsoleRelations,
 } from '@tap/api/src/core/task'
+import {
+  getTaskThrottleLiveStatuses,
+  type TaskThrottleLiveStatusView,
+} from '@tap/api/src/core/task-throttle'
 import { requestClient, withPassive } from '@tap/api/src/request'
 import { VTable } from '@tap/component/src/base/v-table'
 import { FilterBar } from '@tap/component/src/filter-bar'
@@ -23,7 +32,7 @@ import { useI18n } from '@tap/i18n'
 import { calcTimeUnit, calcUnit, openUrl } from '@tap/shared'
 import dayjs from 'dayjs'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { escapeRegExp, uniqBy } from 'lodash-es'
+import { escapeRegExp } from 'lodash-es'
 import {
   h,
   inject,
@@ -37,6 +46,7 @@ import { useRoute, useRouter } from 'vue-router'
 import PageContainer from '../../components/PageContainer.vue'
 import TablePage from '../../components/TablePage.vue'
 import TaskStatus from '../../components/TaskStatus.vue'
+import TaskThrottleBadge from '../../components/task-throttle/TaskThrottleBadge.vue'
 import { makeStatusAndDisabled } from '../../shared'
 import { formatTaskMetricInfo } from '../../shared/task-metric'
 import { canEditTaskStatus } from '../../shared/task-edit-status.js'
@@ -60,12 +70,17 @@ const table = ref<any>()
 const editor = ref<any>()
 const digSettingFormRef = ref<any>()
 
+const nodeTaskSummary = ref<NodeTaskSummary | null>(null)
 const searchParams = ref({
   taskName: '',
   connectionName: '',
   status: '',
   agentId: '',
+  throttleStatus: '',
 })
+const throttleLiveStatusMap = ref<Record<string, TaskThrottleLiveStatusView>>(
+  {},
+)
 
 const order = ref('createTime DESC')
 const spacer = h(ElDivider, { direction: 'vertical', class: 'mx-1' })
@@ -119,20 +134,41 @@ const filterItems = ref<any[]>([
     ],
   },
   {
+    label: t('packages_business_task_throttle_filter_label'),
+    key: 'throttleStatus',
+    type: 'select-inner',
+    items: [
+      { label: t('packages_business_task_throttle_filter_all'), value: '' },
+      {
+        label: t('packages_business_task_throttle_filter_throttling'),
+        value: 'throttling',
+      },
+      {
+        label: t('packages_business_task_throttle_filter_configured_idle'),
+        value: 'configured_idle',
+      },
+      {
+        label: t('packages_business_task_throttle_filter_disabled'),
+        value: 'disabled',
+      },
+      {
+        label: t('packages_business_task_throttle_filter_unknown'),
+        value: 'unknown',
+      },
+    ],
+  },
+  {
     label: t('public_agent_name'),
     key: 'agentId',
     type: 'select-inner',
     menuMinWidth: '250px',
     items: async () => {
       if (isDaas) {
-        const clusterData = await fetchClusterStates()
-        const options = (clusterData?.items || [])
-          .filter((item) => item.systemInfo?.process_id)
-          .map((item) => ({
-            label: (item as any).agentName || item.systemInfo.hostname,
-            value: item.systemInfo.process_id,
-          }))
-        return uniqBy(options, 'value')
+        const accessNodes = await findAccessNodeInfo()
+        return flattenAccessNodeOptions(accessNodes).map((item) => ({
+          label: item.label,
+          value: item.value,
+        }))
       }
       // Cloud mode
       const filter = { where: { status: { $in: ['Running'] } }, size: 100 }
@@ -181,6 +217,9 @@ const getData = async ({
   if (agentId) {
     where.agentId = agentId
   }
+  if (searchParams.value.throttleStatus) {
+    where.throttleStatus = searchParams.value.throttleStatus
+  }
 
   const filter = {
     order: order.value,
@@ -189,33 +228,43 @@ const getData = async ({
     where,
   }
   const data = await fetchLogcollector(filter)
+  nodeTaskSummary.value = extractNodeTaskSummary(where.agentId, data)
   const list: any[] = data?.items || []
+  const liveStatusMap = list.length
+    ? await withPassive(() =>
+        getTaskThrottleLiveStatuses(list.map((i) => i.id).filter(Boolean)),
+      ).catch(() => ({}))
+    : {}
+  throttleLiveStatusMap.value = liveStatusMap || {}
+
   const pointTime = new Date()
+  const mappedList = list.map((item) => {
+    if (item.syncTimePoint === 'current') {
+      item.pointTime = dayjs(pointTime).format('YYYY-MM-DD HH:mm:ss')
+    } else {
+      item.pointTime = item.syncTimeZone
+    }
+    item.createTime = dayjs(item.createTime).format('YYYY-MM-DD HH:mm:ss')
+    item.logTime = item.logTime
+      ? dayjs(item.logTime).format('YYYY-MM-DD HH:mm:ss')
+      : '-'
+    item.delayTime =
+      item.delayTime < 0 || typeof item.delayTime !== 'number'
+        ? '-'
+        : calcTimeUnit(item.delayTime, 2, { autoHideMs: true })
+    makeStatusAndDisabled(item)
+    if (item.status === 'edit') {
+      item.btnDisabled.start = false
+    }
+    if (item.metricInfo) {
+      item.metricInfo = formatTaskMetricInfo(item.metricInfo, t, calcUnit)
+    }
+    return item
+  })
+
   return {
     total: data?.total || 0,
-    data: list.map((item) => {
-      if (item.syncTimePoint === 'current') {
-        item.pointTime = dayjs(pointTime).format('YYYY-MM-DD HH:mm:ss')
-      } else {
-        item.pointTime = item.syncTimeZone
-      }
-      item.createTime = dayjs(item.createTime).format('YYYY-MM-DD HH:mm:ss')
-      item.logTime = item.logTime
-        ? dayjs(item.logTime).format('YYYY-MM-DD HH:mm:ss')
-        : '-'
-      item.delayTime =
-        item.delayTime < 0 || typeof item.delayTime !== 'number'
-          ? '-'
-          : calcTimeUnit(item.delayTime, 2, { autoHideMs: true })
-      makeStatusAndDisabled(item)
-      if (item.status === 'edit') {
-        item.btnDisabled.start = false
-      }
-      if (item.metricInfo) {
-        item.metricInfo = formatTaskMetricInfo(item.metricInfo, t, calcUnit)
-      }
-      return item
-    }),
+    data: mappedList,
   }
 }
 
@@ -457,6 +506,19 @@ onUnmounted(() => {
 
 <template>
   <PageContainer>
+    <el-alert
+      v-if="nodeTaskSummary"
+      type="info"
+      :closable="false"
+      show-icon
+      class="mb-3"
+      :title="
+        $t('packages_business_node_task_visibility_summary', {
+          total: nodeTaskSummary.total,
+          visible: nodeTaskSummary.visible,
+        })
+      "
+    />
     <TablePage
       ref="table"
       row-key="id+indexName"
@@ -560,12 +622,19 @@ onUnmounted(() => {
         sortable
       />
       <el-table-column
-        min-width="110"
+        min-width="150"
         prop="status"
         :label="$t('packages_business_shared_list_status')"
       >
         <template #default="{ row }">
-          <TaskStatus :task="row" />
+          <div class="inline-flex align-center gap-1 flex-wrap">
+            <TaskStatus :task="row" />
+            <TaskThrottleBadge
+              :task-status="row.status"
+              :live-status="throttleLiveStatusMap[row.id]"
+              compact
+            />
+          </div>
         </template>
       </el-table-column>
       <el-table-column

@@ -31,6 +31,7 @@ const MODULE_ICONS: Record<string, string> = {
 
 // ---- pageSort 配置 ----
 const pageSort = [
+  { name: 'v2_dashboard', children: [{ name: 'v2_dashboard' }] },
   { name: 'v2_data-console', children: [{ name: 'v2_data-console' }] },
   {
     name: 'v2_datasource_menu',
@@ -450,7 +451,16 @@ const pageSort = [
   {
     name: 'v2_system-management',
     children: [
-      { name: 'v2_cluster-management_menu' },
+      {
+        name: 'v2_cluster-management_menu',
+        buttons: [
+          {
+            label: t('role_name_v2_cluster_management_operation'),
+            name: 'v2_cluster-management_operation',
+            checked: false,
+          },
+        ],
+      },
       { name: 'v2_external-storage_menu' },
       {
         name: 'v2_user_management_menu',

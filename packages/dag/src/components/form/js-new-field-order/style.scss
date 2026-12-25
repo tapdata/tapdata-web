@@ -1,0 +1,285 @@
+.js-new-field-order-collapse {
+  .el-collapse-item__content {
+    padding-bottom: 12px;
+  }
+
+  .js-new-field-order__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding-right: 4px;
+  }
+
+  .js-new-field-order__title-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .js-new-field-order__info-icon {
+    color: var(--el-text-color-placeholder);
+    cursor: pointer;
+    transition: color 0.15s ease;
+
+    &:hover {
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .js-new-field-order__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--el-color-primary);
+    background-color: var(--el-color-primary-light-9);
+  }
+
+  .js-new-field-order__header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+
+    .el-button {
+      font-size: 12px;
+      padding: 0 2px;
+    }
+  }
+
+  .js-new-field-order__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .js-new-field-order__add {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .js-new-field-order__hint-error {
+    color: var(--el-color-danger);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .js-new-field-order__hint-info {
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .js-new-field-order__hint-warn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--el-color-warning-dark-2, #b88230);
+    background-color: var(--el-color-warning-light-9, #fdf6ec);
+
+    .js-new-field-order__warn-icon {
+      color: var(--el-color-warning);
+      flex-shrink: 0;
+    }
+
+    .js-new-field-order__warn-text {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  .js-new-field-order__empty {
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background-color: var(--el-fill-color-lighter);
+  }
+
+  .js-new-field-order__list {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 6px;
+    background-color: var(--el-bg-color);
+    max-height: 288px;
+    overflow-y: auto;
+  }
+
+  .js-new-field-order__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 3px 8px;
+    background-color: var(--el-bg-color);
+    transition:
+      background-color 0.15s ease,
+      opacity 0.15s ease,
+      box-shadow 0.12s ease;
+
+    & + & {
+      border-top: 1px solid var(--el-border-color-extra-light);
+    }
+
+    &:hover {
+      background-color: var(--el-fill-color-light);
+    }
+
+    &.is-dragging {
+      opacity: 0.45;
+    }
+
+    &.is-drag-over-top {
+      box-shadow: inset 0 2px 0 0 var(--el-color-primary);
+    }
+
+    &.is-drag-over-bottom {
+      box-shadow: inset 0 -2px 0 0 var(--el-color-primary);
+    }
+
+    &.is-duplicate {
+      background-color: var(--el-color-danger-light-9);
+
+      .js-new-field-order__inline-input {
+        color: var(--el-color-danger);
+        border-color: var(--el-color-danger);
+        background-color: var(--el-bg-color);
+      }
+    }
+  }
+
+  .js-new-field-order__drag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 20px;
+    color: var(--el-text-color-placeholder);
+    cursor: grab;
+    flex-shrink: 0;
+    transition: color 0.15s ease;
+
+    &:hover {
+      color: var(--el-text-color-secondary);
+    }
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  .js-new-field-order__index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--el-text-color-secondary);
+    background-color: var(--el-fill-color);
+    flex-shrink: 0;
+  }
+
+  .js-new-field-order__name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  .js-new-field-order__readonly-text {
+    font-size: 13px;
+    color: var(--el-text-color-primary);
+    line-height: 24px;
+    padding: 0 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .js-new-field-order__inline-input {
+    width: 100%;
+    height: 26px;
+    padding: 0 6px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--el-text-color-primary);
+    font-size: 13px;
+    line-height: 24px;
+    outline: none;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+
+    &:hover {
+      border-color: var(--el-border-color-lighter);
+      background-color: var(--el-bg-color);
+    }
+
+    &:focus {
+      border-color: var(--el-color-primary);
+      background-color: var(--el-bg-color);
+    }
+  }
+
+  .js-new-field-order__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .js-new-field-order__icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--el-text-color-secondary);
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease,
+      opacity 0.15s ease;
+
+    &:hover:not(:disabled) {
+      color: var(--el-color-primary);
+      background-color: var(--el-color-primary-light-9);
+    }
+
+    &.is-danger:hover:not(:disabled) {
+      color: var(--el-color-danger);
+      background-color: var(--el-color-danger-light-9);
+    }
+
+    &:disabled {
+      opacity: 0.28;
+      cursor: not-allowed;
+    }
+  }
+}

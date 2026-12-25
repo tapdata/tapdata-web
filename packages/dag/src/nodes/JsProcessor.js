@@ -113,6 +113,18 @@ export class JavaScript extends NodeType {
                   handleAddCompleter: '{{addDeclaredCompleterForMigrate}}',
                 },
               },
+
+              newFieldOrder: {
+                type: 'array',
+                'x-decorator': 'FormItem',
+                'x-decorator-props': {
+                  feedbackLayout: 'terse',
+                },
+                'x-component': 'JsNewFieldOrder',
+                'x-validator': {
+                  validator: '{{validateJsNewFieldOrder}}',
+                },
+              },
             },
           },
           tab2: {
