@@ -831,11 +831,6 @@ export default {
         connectionProperties.sftpPassword = {
           ...connectionProperties.sftpPassword,
           required: false,
-          description: i18n.t('packages_business_sftp_password_unchanged'),
-          'x-component-props': {
-            ...connectionProperties.sftpPassword['x-component-props'],
-            placeholder: '••••••••',
-          },
         }
       }
       const { OPTIONAL_FIELDS } = connectionProperties
