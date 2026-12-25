@@ -150,6 +150,16 @@ export function canOpenTaskMonitorForSyncType(
   return Boolean(hasPermission(requiredCode))
 }
 
+export function shouldFallbackToMenu(
+  fromName: string | symbol | null | undefined,
+  toName: string | symbol | null | undefined,
+  toPath: string,
+): boolean {
+  if (fromName === 'login') return true
+  const isLandingPage = toName === 'dashboard' || toPath === '/'
+  return isLandingPage && (!fromName || fromName === 'ssoCallback')
+}
+
 /**
  * 复用 Sidebar.vue 过滤规则（hidden、hideMenuMap、父/子节点路由 meta.code 优先于 menu.code、
  * feature isMenuEnabled），从实际可见菜单中选择首个落点。

@@ -10,6 +10,7 @@ import {
   getTopTaskRowKey,
   isRestrictedTopTask,
   resolveFirstAccessibleMenuName,
+  shouldFallbackToMenu,
 } from '../src/views/dashboard/dashboard-view.ts'
 
 test('isRestrictedTopTask identifies restricted flag or missing taskId', () => {
@@ -114,6 +115,16 @@ test('formatAgentMetricValues and getAgentUsagePercent align Dashboard and Clust
   assert.equal(formatWorkerUsageRatio(''), '-')
   assert.equal(formatWorkerUsageRatio(0), '0.00%')
   assert.equal(formatWorkerUsageRatio('45.12%'), '45.12%')
+})
+
+test('denied SSO landing uses the menu fallback without redirecting normal navigation', () => {
+  for (const from of ['ssoCallback', 'login', undefined]) {
+    assert.equal(shouldFallbackToMenu(from, 'dashboard', '/dashboard'), true)
+  }
+  assert.equal(shouldFallbackToMenu('ssoCallback', 'layout', '/'), true)
+  assert.equal(shouldFallbackToMenu('ssoCallback', 'users', '/users'), false)
+  assert.equal(shouldFallbackToMenu('users', 'dashboard', '/dashboard'), false)
+  assert.equal(shouldFallbackToMenu(undefined, 'users', '/users'), false)
 })
 
 test('resolveFirstAccessibleMenuName aligns with Sidebar parent permission and feature filtering', () => {

@@ -11,7 +11,10 @@ import {
 
 import i18n from '@/i18n'
 import { ensurePermissions, signOut } from '@/utils/util'
-import { resolveFirstAccessibleMenuName } from '@/views/dashboard/dashboard-view'
+import {
+  resolveFirstAccessibleMenuName,
+  shouldFallbackToMenu,
+} from '@/views/dashboard/dashboard-view'
 import store from '@/vuex'
 import { MENU } from './menu'
 import { routes } from './routes'
@@ -81,10 +84,7 @@ router.beforeEach(async (to, from, next) => {
       } else {
         next()
       }
-    } else if (
-      from.name === 'login' ||
-      (!from.name && (to.name === 'dashboard' || to.path === '/'))
-    ) {
+    } else if (shouldFallbackToMenu(from.name, to.name, to.path)) {
       const isMenuEnabled = store.getters['feature/isMenuEnabled'] as
         | ((name: string) => boolean)
         | undefined
