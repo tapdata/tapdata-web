@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { extractTaskThrottleConflict } from '../../../packages/api/src/core/task-throttle-conflict.ts'
 import {
   buildThrottleLimitSeries,
@@ -417,6 +418,58 @@ test('buildThrottleLimitSeries draws piecewise applied bounds only after confirm
   )
 })
 
+test('applied policy fills a missing receipt without replacing history or rolling back', () => {
+  const receipt = {
+    id: 'r1',
+    dedupKey: 'RECEIPT:1',
+    taskId: '1',
+    eventType: 'APPLY_RECEIPT',
+    outcome: 'APPLIED',
+    occurredAt: 1000,
+    runEpoch: 1,
+    policyVersion: 1,
+    afterPhases: { CDC: { enabled: true, eventsPerSec: 100 } },
+  }
+  const policy = {
+    taskKey: 't:sync:1',
+    tenantId: 't',
+    taskKind: 'sync',
+    taskId: '1',
+    desiredVersion: 2,
+    appliedVersion: 2,
+    appliedAt: 2000,
+    appliedPhases: { CDC: { enabled: true, eventsPerSec: 200 } },
+    applyStatus: 'APPLIED',
+    currentRunEpoch: 1,
+    protectedRunActive: true,
+    stopGateStatus: 'NONE',
+  } as const
+  const times = [1500, 2000, 2500, 3500]
+  assert.deepEqual(
+    buildThrottleLimitSeries(times, [receipt], policy, 'count', 'CDC'),
+    [100, 200, 200, 200],
+  )
+  const history = [
+    receipt,
+    {
+      ...receipt,
+      policyVersion: 2,
+      occurredAt: 2500,
+      afterPhases: policy.appliedPhases,
+    },
+    {
+      ...receipt,
+      policyVersion: 3,
+      occurredAt: 3500,
+      afterPhases: { CDC: { enabled: false } },
+    },
+  ]
+  assert.deepEqual(
+    buildThrottleLimitSeries(times, history, policy, 'count', 'CDC'),
+    [100, 100, 200, null],
+  )
+})
+
 test('validateCdcSampleInterval enforces 5-300 integer boundaries', () => {
   assert.deepEqual(validateCdcSampleInterval(5), { valid: true, value: 5 })
   assert.deepEqual(validateCdcSampleInterval('30'), { valid: true, value: 30 })
@@ -751,6 +804,105 @@ test('shouldAcceptPolledThrottlePolicy rejects stale epoch, desiredVersion, and 
     ),
     true,
   )
+})
+
+test('shared mining locks the throttle panel throughout both prerequisite writes', async () => {
+  const editor = fs.readFileSync(
+    new URL('../src/views/shared-mining/Editor.vue', import.meta.url),
+    'utf8',
+  )
+  assert.match(editor, /<TaskThrottlePanel\s[^>]*:can-edit="!saving"/)
+  const method = editor.slice(
+    editor.indexOf('async handleSave('),
+    editor.indexOf('getPickerOptions(val, item) {'),
+  )
+  const writes: string[] = []
+  const vm = {
+    taskId: 't1',
+    visible: true,
+    saving: false,
+    sessionSeq: 1,
+    $refs: {
+      form: { validate: () => Promise.resolve() },
+      throttlePanelRef: {
+        captureSaveSnapshot: () => ({ needed: true, valid: true }),
+        saveCapturedSnapshot: () => checkLocked('policy'),
+      },
+    },
+    buildTaskDagPayload: () => ({}),
+    $emit() {},
+    $t: (key: string) => key,
+    $message: { success() {} },
+    handleClose() {
+      this.visible = false
+    },
+  }
+  function checkLocked(step: string) {
+    assert.equal(vm.saving, true)
+    writes.push(step)
+    return Promise.resolve(true)
+  }
+  const handleSave = runInNewContext(`({${method}}).handleSave`, {
+    cloneDeep: structuredClone,
+    patchLogcollectorId: () => checkLocked('collector'),
+    patchTask: () => checkLocked('dag'),
+  })
+  await Promise.all([handleSave.call(vm), handleSave.call(vm)])
+  assert.deepEqual(writes, ['collector', 'dag', 'policy'])
+  assert.equal(vm.saving, false)
+  assert.equal(vm.visible, false)
+})
+
+test('cancel follows the pending policy, while editor close leaves polling stopped', () => {
+  const panel = fs.readFileSync(
+    new URL(
+      '../src/components/task-throttle/TaskThrottlePanel.vue',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  assert.match(panel, /@click="cancelDraft"/)
+  const timers = new Set<number>()
+  const context = {
+    pendingTimer: null,
+    activeLoadSeq: 1,
+    resolvedTaskId: { value: 't1' },
+    normalizedKind: { value: 'sync' },
+    props: { taskStatus: 'running' },
+    policyLoaded: { value: true },
+    policyView: { value: { applyStatus: 'PENDING' } },
+    policyViewToDraft,
+    draft: {},
+    savedDraftSnapshot: {},
+    draftBaseVersion: {},
+    saving: {},
+    validationErrors: {},
+    saveFailed: {},
+    saveErrorMessage: {},
+    conflictBanner: {},
+    setInterval: () => timers.add(timers.size + 1).size,
+    clearInterval: (id: number) => timers.delete(id),
+  }
+  const poll = panel.slice(
+    panel.indexOf('function stopPendingPoll()'),
+    panel.indexOf('async function pollPolicyStatusOnly()'),
+  )
+  const reset = panel.slice(
+    panel.indexOf('function resetDraft()'),
+    panel.indexOf('export interface CapturedThrottleSaveSnapshot'),
+  )
+  const controls = runInNewContext(
+    `${poll}\n${reset}\n({ ensurePendingPoll, cancelDraft, resetDraft })`,
+    context,
+  )
+  controls.ensurePendingPoll()
+  controls.cancelDraft()
+  assert.equal(timers.size, 1)
+  controls.resetDraft()
+  assert.equal(timers.size, 0)
+  context.policyView.value.applyStatus = 'APPLIED'
+  controls.cancelDraft()
+  assert.equal(timers.size, 0)
 })
 
 test('pending poll GET v1 sent before PUT v2 cannot roll back saved v2 or stop pending poll', async () => {

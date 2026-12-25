@@ -140,6 +140,7 @@ interface FormScope {
   $registerThrottleSaveHandler: (
     fn: ((targetTaskId?: string) => Promise<boolean>) | null,
   ) => void
+  $registerThrottleValidateHandler: (fn: (() => boolean) | null) => void
   $canEditTaskThrottle: () => boolean
   $isRunningThrottleMode: () => boolean
 }

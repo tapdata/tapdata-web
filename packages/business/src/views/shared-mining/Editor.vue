@@ -289,7 +289,7 @@ export default {
         ?.validate()
         .then(() => true)
         .catch(() => false)
-      if (!valid || isStale()) return
+      if (!valid || this.saving || isStale()) return
 
       const throttleSnapshot =
         this.$refs.throttlePanelRef?.captureSaveSnapshot?.(targetTaskId)
@@ -418,6 +418,7 @@ export default {
     <ElForm
       ref="form"
       v-loading="loading"
+      :disabled="saving"
       label-position="left"
       label-width="auto"
       :model="editForm"
@@ -506,6 +507,7 @@ export default {
           <TaskThrottlePanel
             ref="throttlePanelRef"
             :task-id="taskId"
+            :can-edit="!saving"
             task-kind="logCollector"
             sync-mode="cdc"
             :task-status="taskStatus"

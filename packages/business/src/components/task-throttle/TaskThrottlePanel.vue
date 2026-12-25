@@ -8,6 +8,7 @@ import {
   type LogCollectorThrottleOverviewView,
   type TaskThrottlePolicyView,
   type ThrottlePhase,
+  type ThrottleTaskKind,
 } from '@tap/api/src/core/task-throttle'
 import { useI18n } from '@tap/i18n'
 import dayjs from 'dayjs'
@@ -354,6 +355,12 @@ function resetDraft() {
   saveFailed.value = false
   saveErrorMessage.value = ''
   conflictBanner.value = ''
+}
+
+// Closing the editor only resets state. In-panel cancellation must keep following the saved policy.
+function cancelDraft() {
+  resetDraft()
+  ensurePendingPoll()
 }
 
 export interface CapturedThrottleSaveSnapshot {
@@ -969,7 +976,7 @@ defineExpose({
                 type="warning"
                 plain
                 :disabled="saving"
-                @click="resetDraft"
+                @click="cancelDraft"
               >
                 {{ t('packages_business_task_throttle_conflict_use_latest') }}
               </el-button>
@@ -1270,7 +1277,7 @@ defineExpose({
             v-if="dirty || saveFailed"
             size="small"
             :disabled="saving"
-            @click="resetDraft"
+            @click="cancelDraft"
           >
             {{ t('packages_business_task_throttle_cancel_btn') }}
           </el-button>

@@ -500,6 +500,27 @@ export function buildThrottleLimitSeries(
     }
   }
 
+  // History can lag the policy request. Prefer the receipt timestamp when present.
+  if (
+    policyView &&
+    policyView.appliedVersion > 0 &&
+    typeof policyView.appliedAt === 'number' &&
+    Number.isFinite(policyView.appliedAt) &&
+    policyView.appliedPhases &&
+    !rawSegments.some(
+      (seg) =>
+        seg.runEpoch === policyView.currentRunEpoch &&
+        seg.policyVersion === policyView.appliedVersion,
+    )
+  ) {
+    rawSegments.push({
+      occurredAt: policyView.appliedAt,
+      runEpoch: policyView.currentRunEpoch ?? 0,
+      policyVersion: policyView.appliedVersion,
+      phases: policyView.appliedPhases,
+    })
+  }
+
   rawSegments.sort(
     (a, b) =>
       a.occurredAt - b.occurredAt ||
@@ -522,21 +543,6 @@ export function buildThrottleLimitSeries(
       maxVersionForEpoch = seg.policyVersion
       segments.push(seg)
     }
-  }
-
-  if (
-    segments.length === 0 &&
-    policyView &&
-    policyView.appliedVersion > 0 &&
-    typeof policyView.appliedAt === 'number' &&
-    policyView.appliedPhases
-  ) {
-    segments.push({
-      occurredAt: policyView.appliedAt,
-      runEpoch: policyView.currentRunEpoch ?? 0,
-      policyVersion: policyView.appliedVersion,
-      phases: policyView.appliedPhases,
-    })
   }
 
   if (segments.length === 0) {
