@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { fetchClusterStates } from '@tap/api/src/core/cluster'
+import { findAccessNodeInfo } from '@tap/api/src/core/cluster'
+import {
+  extractNodeTaskSummary,
+  flattenAccessNodeOptions,
+  type NodeTaskSummary,
+} from '../../shared/node-task-summary'
 import {
   checkLogcollector,
   fetchLogcollector,
@@ -23,7 +28,7 @@ import { useI18n } from '@tap/i18n'
 import { calcTimeUnit, calcUnit, openUrl } from '@tap/shared'
 import dayjs from 'dayjs'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { escapeRegExp, uniqBy } from 'lodash-es'
+import { escapeRegExp } from 'lodash-es'
 import {
   h,
   inject,
@@ -60,6 +65,7 @@ const table = ref<any>()
 const editor = ref<any>()
 const digSettingFormRef = ref<any>()
 
+const nodeTaskSummary = ref<NodeTaskSummary | null>(null)
 const searchParams = ref({
   taskName: '',
   connectionName: '',
@@ -125,14 +131,11 @@ const filterItems = ref<any[]>([
     menuMinWidth: '250px',
     items: async () => {
       if (isDaas) {
-        const clusterData = await fetchClusterStates()
-        const options = (clusterData?.items || [])
-          .filter((item) => item.systemInfo?.process_id)
-          .map((item) => ({
-            label: (item as any).agentName || item.systemInfo.hostname,
-            value: item.systemInfo.process_id,
-          }))
-        return uniqBy(options, 'value')
+        const accessNodes = await findAccessNodeInfo()
+        return flattenAccessNodeOptions(accessNodes).map((item) => ({
+          label: item.label,
+          value: item.value,
+        }))
       }
       // Cloud mode
       const filter = { where: { status: { $in: ['Running'] } }, size: 100 }
@@ -189,6 +192,7 @@ const getData = async ({
     where,
   }
   const data = await fetchLogcollector(filter)
+  nodeTaskSummary.value = extractNodeTaskSummary(where.agentId, data)
   const list: any[] = data?.items || []
   const pointTime = new Date()
   return {
@@ -457,6 +461,19 @@ onUnmounted(() => {
 
 <template>
   <PageContainer>
+    <el-alert
+      v-if="nodeTaskSummary"
+      type="info"
+      :closable="false"
+      show-icon
+      class="mb-3"
+      :title="
+        $t('packages_business_node_task_visibility_summary', {
+          total: nodeTaskSummary.total,
+          visible: nodeTaskSummary.visible,
+        })
+      "
+    />
     <TablePage
       ref="table"
       row-key="id+indexName"

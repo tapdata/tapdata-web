@@ -1,4 +1,5 @@
-import { fetchClusterStates } from '@tap/api/src/core/cluster'
+import { findAccessNodeInfo } from '@tap/api/src/core/cluster'
+import { flattenAccessNodeOptions } from '../shared/node-task-summary'
 import { withPassive } from '@tap/api/src/request'
 
 export default {
@@ -31,16 +32,15 @@ export default {
 
   methods: {
     async getClusterStatus() {
-      const { items = [] } = await fetchClusterStates()
-      const map = items.reduce((res, item) => {
-        res[item.systemInfo.process_id] = {
+      const accessNodes = await findAccessNodeInfo()
+      const map = flattenAccessNodeOptions(accessNodes).reduce((res, item) => {
+        res[item.value] = {
           status: this.agentStatusLabel[item.status] || '-',
-          name: item.systemInfo.hostname,
-          itemId: item.id,
+          name: item.label,
+          itemId: item.value,
         }
         return res
       }, {})
-      // console.log('result', items, map) // eslint-disable-line
       this.agentMap = map
     },
 
