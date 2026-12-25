@@ -97,6 +97,10 @@ async function setup(pdkId, savedProtocol, password = '') {
 for (const pdkId of ['json', 'csv', 'xml', 'file-stream', 'excel']) {
   test(`${pdkId} omits blank credentials on test and path-only save`, async () => {
     const { vm, requests, form } = await setup(pdkId, 'sftp')
+    const field = vm.schemaData.properties.sftpPassword
+    assert.equal(field['x-component-props'].placeholder, '••••••••')
+    assert.equal(field.description, 'packages_business_sftp_password_unchanged')
+    assert.equal(field.default, undefined)
     await vm.startTest()
     await setImmediate()
     vm.submit()
@@ -131,6 +135,11 @@ for (const [pdkId, protocol, field] of [
 ]) {
   test(`${pdkId} from ${protocol ?? 'new'} still requires ${field}`, async () => {
     const { vm, form, requests } = await setup(pdkId, protocol)
+    if (field === 'sftpPassword') {
+      const password = vm.schemaData.properties.sftpPassword
+      assert.equal(password['x-component-props']?.placeholder, undefined)
+      assert.equal(password.description, undefined)
+    }
     form.setValuesIn(field, '')
     await vm.startTest()
     await setImmediate()
