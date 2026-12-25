@@ -96,6 +96,49 @@ test('extractFieldNamesFromScript handles dot, bracket, template, multiline, com
   ])
 })
 
+test('nested deletes keep their parent field while direct deletes remove it', () => {
+  const script = `
+    record.meta = {flag: 1, id: 2};
+    delete record.meta.flag;
+    record.details = {flag: 1};
+    delete record["details"] /* child */ ["flag"];
+    record.extra = {};
+    delete record.extra?.flag;
+    record.临时 = 1;
+    delete record.临时;
+    return record;
+  `
+  assert.deepEqual(extractFieldNamesFromScript(script), [
+    'meta',
+    'details',
+    'extra',
+  ])
+})
+
+test('Unicode identifiers and escaped static keys use their actual field names', () => {
+  const script = String.raw`
+    record.新增字段 = 1;
+    record["\u540d\u79f0"] = 2;
+    record.名称 = 3;
+    Object.assign(record, { 城市: 'x', '\x41\u{1F600}': 4 });
+    record['\\u540d'] = 5;
+  `
+  assert.deepEqual(extractFieldNamesFromScript(script), [
+    '新增字段',
+    '名称',
+    '城市',
+    'A😀',
+    String.raw`\u540d`,
+  ])
+  assert.deepEqual(extractFieldNamesFromScript('record[`\\u540d`] = 1'), ['名'])
+  assert.deepEqual(
+    extractFieldNamesFromDeclareScript(
+      String.raw`TapModelDeclare.addField(table, '\u540d', 'TapString')`,
+    ),
+    ['名'],
+  )
+})
+
 test('extractFieldNamesFromScript supports Object.assign, return spread literal, defineProperty, aliases, delete, and declareScript', () => {
   const assignScript = `function process(record){
     Object.assign(record, {
@@ -247,7 +290,7 @@ test('loadCommonUpstreamFieldNames paginates across 101+ tables and falls back c
     inputNodeIds: ['src_node'],
     isMigrate: true,
     pageSize: 100,
-    fetchSchemaPage: async ({ page, pageSize }) => {
+    fetchSchemaPage: ({ page, pageSize }) => {
       requestedPages.push(page)
       const start = (page - 1) * pageSize
       return {
@@ -269,7 +312,7 @@ test('loadCommonUpstreamFieldNames paginates across 101+ tables and falls back c
     inputNodeIds: ['src_node'],
     isMigrate: true,
     pageSize: 2,
-    fetchSchemaPage: async ({ page }) => {
+    fetchSchemaPage: ({ page }) => {
       earlyPages.push(page)
       return {
         items: [
@@ -288,7 +331,7 @@ test('loadCommonUpstreamFieldNames paginates across 101+ tables and falls back c
     inputNodeIds: ['src_node'],
     isMigrate: true,
     pageSize: 100,
-    fetchSchemaPage: async ({ page }) => {
+    fetchSchemaPage: ({ page }) => {
       if (page === 1) {
         return {
           items: tables101.slice(0, 100),
@@ -306,7 +349,7 @@ test('loadCommonUpstreamFieldNames paginates across 101+ tables and falls back c
     isMigrate: true,
     pageSize: 1,
     maxPages: 2,
-    fetchSchemaPage: async () => ({
+    fetchSchemaPage: () => ({
       items: [{ fields: [{ field_name: 'flag' }] }],
       total: 5,
     }),
@@ -318,7 +361,7 @@ test('loadCommonUpstreamFieldNames paginates across 101+ tables and falls back c
     inputNodeIds: ['src_node'],
     isMigrate: true,
     pageSize: 100,
-    fetchSchemaPage: async ({ page }) =>
+    fetchSchemaPage: ({ page }) =>
       page === 1
         ? { items: tables101.slice(0, 100), total: 101 }
         : { items: [], total: 101 },

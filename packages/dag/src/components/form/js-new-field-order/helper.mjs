@@ -203,7 +203,35 @@ export function stripRecordPrefixInList(list) {
 }
 
 function escapeRegExp(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return str.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+}
+
+const FIELD_IDENTIFIER = /[$_\p{ID_Start}][$\u200C\u200D\p{ID_Continue}]*/u
+  .source
+const OBJECT_FIELD = new RegExp(`^(${FIELD_IDENTIFIER})\\s*(?::|$)`, 'u')
+
+const STRING_ESCAPES = {
+  b: '\b',
+  f: '\f',
+  n: '\n',
+  r: '\r',
+  t: '\t',
+  v: '\v',
+  0: '\0',
+}
+
+// Decode static keys without executing any part of the user's script.
+function decodeStaticString(raw) {
+  return raw.replaceAll(
+    /\\(u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|\r\n|[\s\S])/g,
+    (match, escape) => {
+      if (/^[\r\n\u2028\u2029]/.test(escape)) return ''
+      if (escape.length === 1) return STRING_ESCAPES[escape] ?? escape
+      const hex = escape[1] === '{' ? escape.slice(2, -1) : escape.slice(1)
+      const point = Number.parseInt(hex, 16)
+      return point <= 0x10ffff ? String.fromCodePoint(point) : match
+    },
+  )
 }
 
 function stripCommentsAndMaskStrings(code) {
@@ -229,7 +257,7 @@ function stripCommentsAndMaskStrings(code) {
     // Multi-line comment
     if (ch === '/' && next === '*') {
       i += 2
-      while (i < len && !(code[i] === '*' && code[i + 1] === '/')) {
+      while (i < len && (code[i] !== '*' || code[i + 1] !== '/')) {
         if (code[i] === '\n' || code[i] === '\r') {
           out += code[i]
         }
@@ -243,7 +271,7 @@ function stripCommentsAndMaskStrings(code) {
     // Regex literal (avoid quotes/slashes inside /.../ breaking string scanning)
     if (ch === '/' && next !== '/' && next !== '*') {
       const prevNonSpace = out.trimEnd().slice(-1)
-      const prevWordMatch = out.trimEnd().match(/([A-Za-z_$][\w$]*)$/)
+      const prevWordMatch = out.trimEnd().match(/([A-Z_$][\w$]*)$/i)
       const prevWord = prevWordMatch ? prevWordMatch[1] : ''
       const canStartRegex =
         !prevNonSpace ||
@@ -287,7 +315,7 @@ function stripCommentsAndMaskStrings(code) {
       let val = ''
       while (i < len && code[i] !== quote) {
         if (code[i] === '\\' && i + 1 < len) {
-          val += code[i + 1]
+          val += code.slice(i, i + 2)
           i += 2
         } else {
           val += code[i]
@@ -296,7 +324,7 @@ function stripCommentsAndMaskStrings(code) {
       }
       i++ // closing quote
       const idx = strings.length
-      strings.push(val)
+      strings.push(decodeStaticString(val))
       out += ` __STR_${idx}__ `
       continue
     }
@@ -309,7 +337,7 @@ function stripCommentsAndMaskStrings(code) {
       let depth = 0
       while (i < len) {
         if (code[i] === '\\' && i + 1 < len) {
-          val += code[i + 1]
+          val += code.slice(i, i + 2)
           i += 2
           continue
         }
@@ -334,7 +362,7 @@ function stripCommentsAndMaskStrings(code) {
       }
       if (!hasInterpolation) {
         const idx = strings.length
-        strings.push(val)
+        strings.push(decodeStaticString(val))
         out += ` __STR_${idx}__ `
       } else {
         out += ' __TPL__ '
@@ -441,7 +469,7 @@ function isUnconditionalDeleteStatement(masked, deleteIdx, body) {
       !isIdentChar(masked[i + 8])
     ) {
       let j = i + 8
-      while (j < body.end && /[\sA-Za-z0-9_$*]/.test(masked[j])) j++
+      while (j < body.end && /[\s\w$*]/i.test(masked[j])) j++
       if (masked[j] === '(') {
         const closeParen = findMatchingDelimiter(masked, j, '(', ')')
         if (closeParen >= 0 && closeParen < body.end) {
@@ -635,7 +663,7 @@ function extractTopLevelObjectKeys(objBody, baseOffset, strings) {
       continue
     }
     // Identifier key: foo: value  OR shorthand property: foo
-    const identKey = trimmed.match(/^([A-Za-z_$][\w$]*)\s*(?::|$)/)
+    const identKey = trimmed.match(OBJECT_FIELD)
     if (identKey) {
       const name = identKey[1]
       if (name !== 'get' && name !== 'set' && name !== 'async') {
@@ -702,8 +730,8 @@ export function extractFieldNamesFromScript(script, declareScript = '') {
 
     // 1. Direct dot assignment: record.field = value (not ==, ===, =>, +=, -=, etc. and not foo.record.field)
     const dotAssignRe = new RegExp(
-      `(?<!\\.)\\b(?:${varPattern})\\s*\\.\\s*([A-Za-z_$][\\w$]*)\\s*=(?![=>])`,
-      'g',
+      `(?<!\\.)\\b(?:${varPattern})\\s*\\.\\s*(${FIELD_IDENTIFIER})\\s*=(?![=>])`,
+      'gu',
     )
     let m
     while ((m = dotAssignRe.exec(masked)) !== null) {
@@ -779,10 +807,12 @@ export function extractFieldNamesFromScript(script, declareScript = '') {
     // 6. Track unconditional delete record.field / delete record['field']
     const mainBody = findMainExecutionBody(masked)
     const deleteRe = new RegExp(
-      `\\bdelete\\s+(?:${varPattern})\\s*(?:\\.\\s*([A-Za-z_$][\\w$]*)|\\[\\s*__STR_(\\d+)__\\s*\\])`,
-      'g',
+      `\\bdelete\\s+(?:${varPattern})\\s*(?:\\.\\s*(${FIELD_IDENTIFIER})|\\[\\s*__STR_(\\d+)__\\s*\\])`,
+      'gu',
     )
     while ((m = deleteRe.exec(masked)) !== null) {
+      // A longer member path deletes a child, leaving the top-level field intact.
+      if (/^\s*(?:\??\.|\[)/.test(masked.slice(deleteRe.lastIndex))) continue
       if (!isUnconditionalDeleteStatement(masked, m.index, mainBody)) {
         continue
       }
