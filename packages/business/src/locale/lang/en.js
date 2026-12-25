@@ -1729,6 +1729,10 @@ export default {
   packages_business_components_conditionbox_enableCustomCommand_tip:
     'Ensure that the query conditions have indexes; without indexes, it may result in a full table scan, causing increased database pressure.',
   packages_business_data_server_list_apIwendang: 'API Document Export',
+  packages_business_inspect_agent: 'Execution Agent',
+  packages_business_inspect_agent_auto: 'Automatic allocation',
+  packages_business_inspect_agent_load_failed:
+    'Could not load Agents. Please try again.',
   packages_business_verification_form_gaojipeizhi: 'Advanced Configuration',
   packages_business_verification_form_validate_table_is_empty:
     'The source table and target table cannot be empty, please modify the validation table configuration',
