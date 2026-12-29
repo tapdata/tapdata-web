@@ -10,22 +10,29 @@ const requireForm = createRequire(
   new URL('../../form/package.json', import.meta.url),
 )
 const { createForm } = requireForm('@formily/core')
-const file = new URL(
-  '../src/views/connections/DatabaseForm.vue',
-  import.meta.url,
-)
-const { descriptor } = parse(readFileSync(file, 'utf8'))
-const { outputText } = ts.transpileModule(
-  descriptor.script.content.replaceAll('import.meta.env', '{}'),
-  {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
+function compile(path) {
+  const file = new URL(`../src/${path}`, import.meta.url)
+  const source = readFileSync(file, 'utf8')
+  const script = path.endsWith('.vue')
+    ? parse(source).descriptor.script.content
+    : source
+  const { outputText } = ts.transpileModule(
+    script.replaceAll('import.meta.env', '{}'),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
     },
-  },
-)
+  )
+  return new Function('require', 'exports', outputText)
+}
 
-async function setup(pdkId, savedProtocol, password = '') {
+const loadMixin = compile('components/create-connection/mixins.js')
+const loadPage = compile('views/connections/DatabaseForm.vue')
+const loadDialog = compile('components/create-connection/SceneForm.vue')
+
+async function setup(pdkId, savedProtocol, password = '', dialog = false) {
   const id = savedProtocol ? 'saved' : undefined
   const requests = []
   const properties = {
@@ -40,18 +47,21 @@ async function setup(pdkId, savedProtocol, password = '') {
       }),
     },
     '@tap/api/src/core/connections': {
-      updateConnectionById: (id, params) =>
-        Promise.resolve(requests.push({ id, ...params })),
+      updateConnectionById: (id, params) => {
+        requests.push({ ...params, id })
+        return Promise.resolve({ id })
+      },
       createConnection: (params) => Promise.resolve(requests.push(params)),
     },
     '@tap/i18n': { default: { t: (key) => key } },
     './agentSettingsSchema': { createAgentSettingsProperties: () => ({}) },
   }
+  const dependenciesFor = (name) => dependencies[name] ?? {}
+  const mixin = {}
   const exports = {}
-  new Function('require', 'exports', outputText)(
-    (name) => dependencies[name] ?? {},
-    exports,
-  )
+  loadMixin(dependenciesFor, mixin)
+  const load = dialog ? loadDialog : loadPage
+  load(dependenciesFor, exports)
   const form = createForm({
     values: {
       __TAPDATA: { connection_type: 'source' },
@@ -62,7 +72,11 @@ async function setup(pdkId, savedProtocol, password = '') {
     },
   })
   const vm = {
+    ...mixin.default.methods,
     ...exports.default.methods,
+    params: { id },
+    setConnectionConfig() {},
+    $emit() {},
     id,
     model: { id, config: { protocol: savedProtocol } },
     $route: { params: { id }, query: {} },
@@ -148,3 +162,48 @@ test('a null password from a redacted connection is omitted on a direct save', a
   assert.equal(requests.length, 1)
   assert.equal('sftpPassword' in requests[0].config, false)
 })
+
+for (const target of ['other', undefined]) {
+  test(`pending validation cannot submit the previous form to ${target ?? 'create'}`, async () => {
+    const { vm, requests } = await setup('json', 'sftp')
+    let finish
+    const pending = new Promise((resolve) => {
+      finish = resolve
+    })
+    vm.schemaFormInstance = { validate: () => pending }
+    await vm.startTest()
+    vm.submit()
+    vm.$route.params.id = target
+    finish()
+    await setImmediate()
+    assert.deepEqual(requests, [])
+    assert.ok(!vm.submitBtnLoading)
+  })
+}
+
+for (const pdkId of ['json', 'csv', 'xml', 'file-stream', 'excel']) {
+  test(`${pdkId} dialog reuses the saved password only for an existing SFTP connection`, async () => {
+    for (const protocol of [undefined, 'local', 'sftp']) {
+      const { vm, form, requests } = await setup(pdkId, protocol, '', true)
+      if (protocol !== 'sftp') {
+        await assert.rejects(form.validate(), (errors) =>
+          errors.some((e) => e.path === 'sftpPassword'),
+        )
+        continue
+      }
+      await vm.startTest()
+      await setImmediate()
+      vm.submit()
+      await setImmediate()
+      assert.equal(requests.length, 2)
+      for (const { id, config } of requests) {
+        assert.equal(id, 'saved')
+        assert.equal('sftpPassword' in config, false)
+      }
+      form.setValuesIn('sftpPassword', ' new value ')
+      vm.submit()
+      await setImmediate()
+      assert.equal(requests[2].config.sftpPassword, ' new value ')
+    }
+  })
+}

@@ -48,8 +48,6 @@ import {
 } from './connectionAgentConflicts'
 import { getConnectionIcon } from './util'
 
-const fileConnectors = new Set(['json', 'csv', 'xml', 'file-stream', 'excel'])
-
 export default {
   name: 'DatabaseForm',
   components: {
@@ -104,7 +102,6 @@ export default {
       model: {
         config: null,
       },
-      savedSftpConnectionId: null,
       status: '',
       loadingFrom: true,
       dialogTestVisible: false,
@@ -223,11 +220,13 @@ export default {
       this.schemaFormInstance?.validate().then(
         () => {
           if (this.submitBtnLoading) return
-          this.submitBtnLoading = true
           // 保存数据源
           const id = this.$route.params?.id
           const { pdkOptions } = this
-          const { __TAPDATA, ...formValues } = this.getConnectionFormValues()
+          const values = this.getConnectionFormValues(id)
+          if (!values) return
+          this.submitBtnLoading = true
+          const { __TAPDATA, ...formValues } = values
           formValues.__connectionType = __TAPDATA.connection_type
           const params = Object.assign(
             {
@@ -318,21 +317,9 @@ export default {
         this.buried('connectionTestAgentFail')
       })
     },
-    getConnectionFormValues() {
-      const values = this.$refs.schemaToForm.getFormValues()
-      // Both test and update resolve an omitted password from the saved connection.
-      if (
-        this.savedSftpConnectionId &&
-        this.savedSftpConnectionId === this.$route.params.id &&
-        values.protocol === 'sftp' &&
-        (values.sftpPassword == null || values.sftpPassword === '')
-      ) {
-        delete values.sftpPassword
-      }
-      return values
-    },
     startTestPdk() {
-      const formValues = this.getConnectionFormValues()
+      const formValues = this.getConnectionFormValues(this.$route.params.id)
+      if (!formValues) return
       const { __TAPDATA } = formValues
       formValues.__connectionType = __TAPDATA.connection_type
       Object.assign(this.model, __TAPDATA)
@@ -419,7 +406,6 @@ export default {
       const pdkHash = this.$route.query?.pdkHash
       const id = this.id || this.$route.params.id
 
-      this.savedSftpConnectionId = null
       if (id) {
         await this.getPdkData(id)
       }
@@ -817,22 +803,7 @@ export default {
         })
       }
 
-      const connectionProperties = {
-        ...data?.properties?.connection?.properties,
-      }
-      if (
-        id &&
-        fileConnectors.has(data.pdkId) &&
-        this.model.config?.protocol === 'sftp' &&
-        connectionProperties.sftpPassword
-      ) {
-        // Keep the connector schema required for new connections and protocol changes.
-        this.savedSftpConnectionId = id
-        connectionProperties.sftpPassword = {
-          ...connectionProperties.sftpPassword,
-          required: false,
-        }
-      }
+      const connectionProperties = this.getConnectionProperties()
       const { OPTIONAL_FIELDS } = connectionProperties
       delete connectionProperties.OPTIONAL_FIELDS
 
