@@ -12,5 +12,5 @@ const handleBack = () => {
 </script>
 
 <template>
-  <ConnectionForm @back="handleBack" />
+  <ConnectionForm :key="$route.path" @back="handleBack" />
 </template>
