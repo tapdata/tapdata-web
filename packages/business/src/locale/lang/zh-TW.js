@@ -1567,6 +1567,9 @@ export default {
   packages_business_components_conditionbox_enableCustomCommand_tip:
     '需要保證查詢條件有索引，如果沒索引會產生全表掃描導致數據庫壓力變大',
   packages_business_data_server_list_apIwendang: 'API文檔導出',
+  packages_business_inspect_agent: '執行 Agent',
+  packages_business_inspect_agent_auto: '平台自動分配',
+  packages_business_inspect_agent_load_failed: '無法載入可用 Agent，請重試',
   packages_business_verification_form_gaojipeizhi: '高級配置',
   packages_business_verification_form_validate_table_is_empty:
     '源表和目標表不能為空，請修改校驗表配置',

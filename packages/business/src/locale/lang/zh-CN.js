@@ -1577,6 +1577,9 @@ export default {
   packages_business_components_conditionbox_enableCustomCommand_tip:
     '需要保证查询条件有索引，如果没索引会产生全表扫描导致数据库压力变大',
   packages_business_data_server_list_apIwendang: 'API文档导出',
+  packages_business_inspect_agent: '运行 Agent',
+  packages_business_inspect_agent_auto: '平台自动分配',
+  packages_business_inspect_agent_load_failed: '无法加载可用 Agent，请重试',
   packages_business_verification_form_gaojipeizhi: '高级配置',
   packages_business_verification_form_validate_table_is_empty:
     '源表和目标表不能为空，请修改校验表配置',
