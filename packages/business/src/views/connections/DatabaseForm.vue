@@ -102,7 +102,6 @@ export default {
       model: {
         config: null,
       },
-      isSavedSftpConnection: false,
       status: '',
       loadingFrom: true,
       dialogTestVisible: false,
@@ -221,12 +220,13 @@ export default {
       this.schemaFormInstance?.validate().then(
         () => {
           if (this.submitBtnLoading) return
-          this.submitBtnLoading = true
           // 保存数据源
           const id = this.$route.params?.id
           const { pdkOptions } = this
-          const { __TAPDATA, ...formValues } =
-            this.$refs.schemaToForm?.getFormValues?.() || {}
+          const values = this.getConnectionFormValues(id)
+          if (!values) return
+          this.submitBtnLoading = true
+          const { __TAPDATA, ...formValues } = values
           formValues.__connectionType = __TAPDATA.connection_type
           const params = Object.assign(
             {
@@ -303,7 +303,7 @@ export default {
     async startTest() {
       this.buried('connectionTest')
       this.checkAgent(() => {
-        this.validateConnectionTest().then(
+        this.schemaFormInstance.validate().then(
           () => {
             this.startTestPdk()
           },
@@ -317,40 +317,9 @@ export default {
         this.buried('connectionTestAgentFail')
       })
     },
-    shouldReuseSftpPassword({ protocol, sftpPassword }) {
-      return (
-        Boolean(this.$route.params.id) &&
-        this.pdkOptions.pdkId === 'excel' &&
-        this.isSavedSftpConnection &&
-        protocol === 'sftp' &&
-        (sftpPassword == null || sftpPassword === '')
-      )
-    },
-    async validateConnectionTest() {
-      const form = this.schemaFormInstance
-      try {
-        await form.validate()
-      } catch (error) {
-        if (
-          !this.shouldReuseSftpPassword(form.values) ||
-          !Array.isArray(error) ||
-          !error.some(({ path }) => path === 'sftpPassword')
-        ) {
-          throw error
-        }
-
-        // The server resolves the omitted password when testing the saved SFTP connection.
-        form.clearErrors('sftpPassword')
-        if (error.some(({ path }) => path !== 'sftpPassword')) {
-          throw error
-        }
-      }
-    },
     startTestPdk() {
-      const formValues = this.$refs.schemaToForm?.getFormValues?.()
-      if (this.shouldReuseSftpPassword(formValues)) {
-        delete formValues.sftpPassword
-      }
+      const formValues = this.getConnectionFormValues(this.$route.params.id)
+      if (!formValues) return
       const { __TAPDATA } = formValues
       formValues.__connectionType = __TAPDATA.connection_type
       Object.assign(this.model, __TAPDATA)
@@ -437,10 +406,8 @@ export default {
       const pdkHash = this.$route.query?.pdkHash
       const id = this.id || this.$route.params.id
 
-      this.isSavedSftpConnection = false
       if (id) {
         await this.getPdkData(id)
-        this.isSavedSftpConnection = this.model.config?.protocol === 'sftp'
       }
 
       const data = await fetchDatabaseTypeByPdkHash(
@@ -836,8 +803,7 @@ export default {
         })
       }
 
-      const connectionProperties =
-        data?.properties?.connection?.properties || {}
+      const connectionProperties = this.getConnectionProperties()
       const { OPTIONAL_FIELDS } = connectionProperties
       delete connectionProperties.OPTIONAL_FIELDS
 

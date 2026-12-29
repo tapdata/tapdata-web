@@ -59,7 +59,9 @@ provide('activeMenu', activeMenu)
     </template>
 
     <template #content>
-      <RouterView />
+      <RouterView
+        :key="route.name === 'connectionsEdit' ? route.path : undefined"
+      />
     </template>
   </Wrapper>
 </template>

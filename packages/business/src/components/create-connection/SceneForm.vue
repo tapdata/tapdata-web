@@ -211,7 +211,6 @@ export default {
       this.pdkFormModel = this.$refs.schemaToForm?.getForm?.()
       this.schemaFormInstance?.validate().then(() => {
         if (this.submitBtnLoading) return
-        if (!addNext) this.submitBtnLoading = true
 
         // 正在引导
         /*if (this.startingTour) {
@@ -223,7 +222,9 @@ export default {
         // 保存数据源
         const id = this.params?.id
         const { pdkOptions } = this
-        const formValues = this.$refs.schemaToForm?.getFormValues?.()
+        const formValues = this.getConnectionFormValues(id)
+        if (!formValues) return
+        if (!addNext) this.submitBtnLoading = true
         const { __TAPDATA } = formValues
         formValues.__connectionType = __TAPDATA.connection_type
         delete formValues.__TAPDATA
@@ -324,7 +325,8 @@ export default {
       })
     },
     startTestPdk() {
-      const formValues = this.$refs.schemaToForm?.getFormValues?.()
+      const formValues = this.getConnectionFormValues(this.params.id)
+      if (!formValues) return
       const { __TAPDATA } = formValues
       formValues.__connectionType = __TAPDATA.connection_type
       delete formValues.__TAPDATA
@@ -966,8 +968,8 @@ export default {
         })
       }
 
-      const connectionProperties =
-        this.pdkOptions.properties?.connection?.properties || {}
+      if (id) await this.getPdkData(id)
+      const connectionProperties = this.getConnectionProperties()
       const { OPTIONAL_FIELDS } = connectionProperties
       delete connectionProperties.OPTIONAL_FIELDS
 
@@ -1278,7 +1280,6 @@ export default {
       }
 
       if (id) {
-        await this.getPdkData(id)
         // 开启了共享挖掘
         const { shareCdcEnable, shareCDCExternalStorageId } = this.model
         if (shareCdcEnable && shareCDCExternalStorageId) {
