@@ -4,6 +4,7 @@ import {
   inspectAgentOptions,
   inspectAgentMode,
   inspectAgentSettings,
+  showAgentGroupOption,
 } from '../src/views/verification/inspect-agent.ts'
 
 test('only individual nodes are offered, including offline selections for display', () => {
@@ -48,4 +49,17 @@ test('tag settings exclude stale pins and switching modes clears the previous sc
     assert.equal(result.preferredAgentGroupId, '')
     assert.equal(result.priorityProcessId, '')
   }
+})
+
+test('Cloud hides group allocation unless displaying an existing preference', () => {
+  for (const mode of ['auto', 'manual'] as const) {
+    assert.equal(showAgentGroupOption(false, mode), false)
+    assert.equal(showAgentGroupOption(true, mode), true)
+  }
+  const mode = inspectAgentMode('', 'saved')
+  assert.equal(showAgentGroupOption(false, mode), true)
+  assert.equal(
+    inspectAgentSettings(mode, '', 'saved').preferredAgentGroupId,
+    'saved',
+  )
 })

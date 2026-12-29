@@ -6,6 +6,7 @@ import {
   inspectAgentMode,
   inspectAgentOptions,
   inspectAgentSettings,
+  showAgentGroupOption,
 } from './inspect-agent'
 import { findAccessNodeInfo } from '@tap/api/src/core/cluster'
 import { fetchDatabaseTypes } from '@tap/api/src/core/database-types'
@@ -199,6 +200,7 @@ const agentLabel = (agent: InspectAgent) => {
     : `${name} (${t('public_agent_status_offline')})`
 }
 
+const isDaas = import.meta.env.VUE_APP_PLATFORM === 'DAAS'
 const agentMode = ref<AgentMode>('auto')
 const agents = ref<InspectAgent[]>([])
 const agentGroups = ref<InspectAgent[]>([])
@@ -212,7 +214,7 @@ function changeAgentMode(mode: AgentMode) {
   form.preferredAgentId = ''
   form.preferredAgentGroupId = ''
   form.priorityProcessId = ''
-  if (mode !== 'auto') void loadAgents()
+  if (mode !== 'auto') loadAgents()
 }
 const loadingAgents = ref(false)
 const loadAgents = async () => {
@@ -1106,7 +1108,9 @@ provide('ConnectorMap', ConnectorMap)
                 :label="$t('packages_business_connection_form_manual')"
               />
               <ElOption
+                v-if="showAgentGroupOption(isDaas, agentMode)"
                 value="group"
+                :disabled="!isDaas"
                 :label="$t('packages_business_connection_form_group')"
               />
             </ElSelect>
@@ -1119,6 +1123,7 @@ provide('ConnectorMap', ConnectorMap)
           >
             <ElSelect
               v-model="form.preferredAgentGroupId"
+              :disabled="!isDaas"
               class="form-select"
               filterable
               :loading="loadingAgents"
@@ -1140,6 +1145,7 @@ provide('ConnectorMap', ConnectorMap)
           >
             <ElSelect
               v-model="form.priorityProcessId"
+              :disabled="!isDaas"
               class="form-select"
               filterable
               :empty-values="[null, undefined]"

@@ -15,6 +15,11 @@ export function inspectAgentMode(node?: string, group?: string): AgentMode {
   return group ? 'group' : node ? 'manual' : 'auto'
 }
 
+// Keep an existing group visible until the user explicitly switches modes.
+export function showAgentGroupOption(isDaas: boolean, mode: AgentMode) {
+  return isDaas || mode === 'group'
+}
+
 export function inspectAgentOptions(nodes: InspectAgent[]) {
   const options = new Map<string, InspectAgent>()
   for (const node of nodes) {
