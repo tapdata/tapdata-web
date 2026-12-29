@@ -203,7 +203,6 @@ export default {
       this.buried('connectionSubmit')
       this.pdkFormModel = this.$refs.schemaToForm?.getForm?.()
       this.schemaFormInstance?.validate().then(() => {
-
         // 正在引导
         /*if (this.startingTour) {
         if (!this.status) {
