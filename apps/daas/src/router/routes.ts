@@ -365,6 +365,7 @@ export const routes = [
         path: ':id/edit',
         name: 'dataVerificationEdit',
         component: VerificationForm,
+        props: (route: { path: string }) => ({ key: route.path }),
         meta: {
           title: 'page_title_task_edit',
           code: 'v2_data_check_edit',
