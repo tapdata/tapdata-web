@@ -455,6 +455,7 @@ const routes = [
         path: ':id/edit',
         name: 'dataVerificationEdit',
         component: VerificationForm,
+        props: (route) => ({ key: route.path }),
         meta: {
           title: 'page_title_task_edit',
           code: 'v2_data_check_edit',
@@ -479,7 +480,7 @@ const routes = [
         },
       },
       {
-        path: '/dataVerifyResult/:id/history',
+        path: '/dataVerifyResult/:inspectId?/:id/history',
         name: 'VerifyDiffHistory',
         component: VerificationHistory,
         meta: {
