@@ -4,13 +4,59 @@ import {
   getExternalStorage,
 } from '@tap/api/src/core/external-storage'
 
+const fileConnectors = new Set(['json', 'csv', 'xml', 'file-stream', 'excel'])
+
 export default {
   data() {
     return {
+      savedSftpConnectionId: null,
       isDaas: import.meta.env.VUE_APP_PLATFORM === 'DAAS',
     }
   },
   methods: {
+    getConnectionProperties() {
+      const properties = {
+        ...this.pdkOptions.properties?.connection?.properties,
+      }
+      this.savedSftpConnectionId = null
+      if (
+        this.id &&
+        this.id === this.model.id &&
+        fileConnectors.has(this.pdkOptions.pdkId) &&
+        this.model.config?.protocol === 'sftp' &&
+        properties.sftpPassword
+      ) {
+        // Only relax the current form, never the shared connector schema.
+        this.savedSftpConnectionId = this.id
+        properties.sftpPassword = {
+          ...properties.sftpPassword,
+          required: false,
+        }
+      }
+      return properties
+    },
+
+    getConnectionFormValues(id) {
+      // Validation can finish after navigation to another connection or creation.
+      if (
+        this.loadingFrom ||
+        (this.id || '') !== (id || '') ||
+        (id && this.model.id !== id)
+      )
+        return null
+
+      const values = this.$refs.schemaToForm?.getFormValues()
+      if (
+        this.savedSftpConnectionId &&
+        this.savedSftpConnectionId === id &&
+        values?.protocol === 'sftp' &&
+        (values.sftpPassword == null || values.sftpPassword === '')
+      ) {
+        delete values.sftpPassword
+      }
+      return values
+    },
+
     async getPdkData(id) {
       await getConnectionNoSchema(id).then(async (data) => {
         // 检查外存是否存在，不存在则设置默认外存
