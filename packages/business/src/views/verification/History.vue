@@ -11,6 +11,7 @@ export default {
   data() {
     return {
       loading: true,
+      legacyBatch: null,
       type: '',
       name: '',
       page: {
@@ -39,24 +40,33 @@ export default {
     formatTime(time) {
       return time ? dayjs(time).format('YYYY-MM-DD HH:mm:ss') : '-'
     },
-    searchRequest(filter) {
-      if (filter?.where?.inspect_id?.regexp) {
-        filter.where.inspect_id = filter.where.inspect_id.regexp.replace(
-          /^\^(.*)\$$/,
-          '$1',
-        )
+    async searchRequest(filter) {
+      const { id, inspectId } = this.$route.params
+      if (this.$route.name !== 'VerifyDiffHistory') {
+        return fetchInspectResults({
+          ...filter,
+          inspectGroupByFirstCheckId: true,
+          where: { inspect_id: id },
+        })
       }
-      if (filter?.where?.firstCheckId?.regexp) {
-        filter.where.firstCheckId = filter.where.firstCheckId.regexp.replace(
-          /^\^(.*)\$$/,
-          '$1',
-        )
+
+      // Legacy Cloud links only carry the first result's ID.
+      let taskId = inspectId
+      if (!taskId) {
+        if (this.legacyBatch?.id !== id) {
+          const { items } = await fetchInspectResults({
+            where: { id },
+            limit: 1,
+          })
+          const resolvedId = items?.[0]?.inspect_id
+          if (!resolvedId) return { total: 0, items: [] }
+          this.legacyBatch = { id, taskId: resolvedId }
+        }
+        taskId = this.legacyBatch.taskId
       }
-      if (filter?.where?.parentId?.eq === null) {
-        delete filter.where.parentId
-      }
-      return fetchInspectResults(filter).then((data) => {
-        return [{ count: data.total }, data.items]
+      return fetchInspectResults({
+        ...filter,
+        where: { inspect_id: taskId, firstCheckId: id },
       })
     },
     search(pageNum, hideLoading = false) {
@@ -65,34 +75,20 @@ export default {
       }
       const { current, size } = this.page
       const currentPage = pageNum || current + 1
-      const id = this.$route.params.id
-      let where = {
-        inspect_id: { regexp: `^${id}$` },
-        parentId: { eq: null },
-      }
-      const filter = {
+      const path = this.$route.path
+      return this.searchRequest({
         order: 'start DESC',
         limit: size,
         skip: (currentPage - 1) * size,
-        inspectGroupByFirstCheckId: true,
-      }
-      if (this.$route.name === 'VerifyDiffHistory') {
-        where = {
-          inspect_id: { regexp: `^${this.$route.params.inspectId}$` },
-          firstCheckId: { regexp: `^${id}$` },
-        }
-        delete filter.inspectGroupByFirstCheckId
-      }
-      filter.where = where
-      this.searchRequest(filter, where)
-        .then(([countData, data]) => {
-          if (data) {
-            this.page.data = data?.map((item) => {
+      })
+        .then(({ total, items }) => {
+          if (items && this.$route.path === path) {
+            this.page.data = items.map((item) => {
               item.startTimeFmt = this.formatTime(item.start || item.createTime)
               return item
             })
             this.page.current = currentPage
-            this.page.total = countData.count
+            this.page.total = total
           }
         })
         .finally(() => {
@@ -126,6 +122,16 @@ export default {
         >
           <template #default="scope">
             {{ scope.row.startTimeFmt }}
+          </template>
+        </el-table-column>
+        <el-table-column
+          :label="$t('packages_business_inspect_agent')"
+          min-width="180"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            {{ row.agentName || row.agentId || '-' }}
+            <span v-if="row.agentIp">({{ row.agentIp }})</span>
           </template>
         </el-table-column>
         <el-table-column
