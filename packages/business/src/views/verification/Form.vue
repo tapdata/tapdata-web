@@ -234,6 +234,7 @@ const loadAgents = async () => {
 }
 
 const form = reactive({
+  id: undefined as string | undefined,
   preferredAgentId: '',
   preferredAgentGroupId: '',
   priorityProcessId: '',
@@ -458,13 +459,19 @@ watch(
   { deep: true, immediate: true },
 )
 
+let disposed = false
 onBeforeUnmount(() => {
+  disposed = true
   if (receiverPreviewTimer) clearTimeout(receiverPreviewTimer)
   receiverPreviewVersion += 1
 })
 
+const isCurrentInspect = () =>
+  !disposed && (form.id || '') === (route.params.id || '')
+
 const saveDisabled = computed(() => {
   return (
+    !isCurrentInspect() ||
     ['error', 'incomplete'].includes(errorMessageLevel.value) ||
     (alarmReceiverMode.value === 'CUSTOM' && alarmReceiverInvalid.value) ||
     autoAddTableLoading.value ||
@@ -660,7 +667,7 @@ const goBack = async () => {
 
 const save = async (saveOnly = false) => {
   await baseForm.value.validate(async (valid: boolean) => {
-    if (valid) {
+    if (valid && isCurrentInspect()) {
       if (agentMode.value === 'manual' && !form.preferredAgentId)
         return ElMessage.error(t('packages_business_choose_agent'))
       if (agentMode.value === 'group' && !form.preferredAgentGroupId)
@@ -695,6 +702,7 @@ const save = async (saveOnly = false) => {
         )
       }
       const validateMsg = await conditionBox.value.validate()
+      if (!isCurrentInspect()) return
       if (validateMsg) {
         return ElMessage.error(validateMsg)
       }
